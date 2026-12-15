@@ -280,7 +280,8 @@ function start(loaded) {
   clock.day = state.data.day; clock.minute = state.data.minute; clock._sync();
   applyDebugTime();
   game.quests.refresh(true);
-  if (!loaded || !state.data.case?.started) { game.case.newGame(); return; }
+  if (!loaded || !state.data.case?.started) { game.case.newGame(params.get('case') || (params.has('autostart') ? 'zisha' : undefined), params.get('variant')); return; }
+  game.case.applySchedule();
   const z = state.data.scene;
   game.travel(ZONES[z] ? z : 'map', state.data.spawn, 'map');
 }

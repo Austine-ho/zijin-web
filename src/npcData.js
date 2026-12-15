@@ -86,7 +86,6 @@ export const NPCS = [
   {
     id: 'consort', name: '魏佳氏', title: '令妃', look: 'consort', famous: true, short: '令', color: '#c76b8a',
     entries: [
-      { from: 8, to: 8, scene: TY, anchor: 'consult', label: '悄悄來太醫院請脈', line: '本宮只是路過。你沒見過本宮，明白嗎？' },
       { from: 4, to: 10, scene: SP, anchor: 'chuxiu_front', label: '在儲秀宮門前賞花', line: '這宮裡的花開得再好，也沒人來看。' },
       { from: 11, to: 3, scene: RC, anchor: 'seat', label: '儲秀宮寢殿歇息' },
     ],
@@ -98,14 +97,13 @@ export const NPCS = [
       { from: 10, to: 10, scene: CN, anchor: 'xr_pray', label: '咸若館禮佛', line: '（撥著佛珠）南無阿彌陀佛……' },
     ],
   },
-  { id: 'chief', title: '總管太監', look: 'chief', entries: [{ from: 9, to: 9, scene: CP, anchor: 'meet_cpa', label: '在冷宮院裡與人低語', line: '（回頭瞪你）看什麼看？滾。' }, { from: 3, to: 11, scene: QQ, anchor: 'chief_post', label: '乾清門前調度差事', line: '有差事就說，沒差事別在這兒杵著。' }] },
+  { id: 'chief', title: '總管太監', look: 'chief', entries: [{ from: 3, to: 11, scene: QQ, anchor: 'chief_post', label: '乾清門前調度差事', line: '有差事就說，沒差事別在這兒杵著。' }] },
   { id: 'cook', title: '御廚', look: 'cook', entries: [{ from: 2, to: 10, scene: NW, anchor: 'cook_stove', label: '御膳房掌勺', line: '火候差一分，皇上就嚐得出來。' }] },
-  { id: 'cook2', title: '御膳房幫廚', look: 'cook', entries: [{ from: 6, to: 6, scene: TY, anchor: 'meet_tyb', label: '溜到太醫院藥圃' }, { from: 9, to: 9, scene: CP, anchor: 'meet_cpb', label: '溜到冷宮' },
-    { from: 11, to: 11, scene: RY, anchor: 'soup', label: '捧著燕窩粥候在御榻旁', line: '（手在發抖）萬歲爺的宵夜……奴才、奴才這就端過去。' }, { from: 3, to: 10, scene: NW, anchor: 'cook2', label: '御膳房備菜', line: '（切菜的手停了一下）……沒事，沒事。' }] },
+  { id: 'cook2', title: '御膳房幫廚', look: 'cook', entries: [{ from: 3, to: 10, scene: NW, anchor: 'cook2', label: '御膳房備菜', line: '（切菜的手停了一下）……沒事，沒事。' }] },
   { id: 'laborer', title: '辛者庫老嬤嬤', look: 'laborer', entries: [{ ...ALWAYS, scene: CP, anchor: 'laborer_wash', pose: 'sweep', label: '辛者庫浣衣', line: '（搓著衣裳，頭也不抬）我在這宮裡待了四十年，什麼沒見過。' }] },
   { id: 'laborer2', title: '辛者庫雜役', look: 'laborer', entries: [{ from: 3, to: 10, scene: CP, anchor: 'laborer2', label: '晾曬衣物' }] },
   { id: 'physician', title: '御醫', look: 'physician', entries: [{ ...ALWAYS, scene: TY, anchor: 'physician_desk', label: '太醫院值房', line: '望聞問切，一樣都不能省。哪兒不舒服？' }] },
-  { id: 'physician2', title: '吏目', look: 'physician', entries: [{ from: 6, to: 6, scene: TY, anchor: 'meet_tya', label: '在藥圃角落等人' }, { from: 3, to: 10, scene: TY, anchor: 'herb_a', label: '照看藥圃' }] },
+  { id: 'physician2', title: '吏目', look: 'physician', entries: [{ from: 3, to: 10, scene: TY, anchor: 'herb_a', label: '照看藥圃' }] },
   { id: 'astronomer', title: '欽天監監正', look: 'astronomer', entries: [
     { from: 9, to: 2, scene: SW, anchor: 'astro', label: '觀象台夜觀天象', line: '紫微垣今夜有客星犯帝座……此事，不可外傳。' },
     { from: 3, to: 8, scene: SW, anchor: 'qt_front', label: '欽天監推算曆法', line: '明年的時憲書，得趕在冬至前進呈。' }] },
@@ -152,7 +150,10 @@ function hash(str, day, k) {
 const inRange = (v, a, b) => (a <= b ? v >= a && v <= b : v >= a || v <= b);
 
 /** 某天某時辰的行程（同一天結果固定） */
+/** 案件動態日程（case.js 依目前案件與真相填入）：npcId → entries，優先於平日作息 */
+export const OVERRIDE = {};
 export function entryFor(def, sc, day) {
+  for (const e of OVERRIDE[def.id] ?? []) if (inRange(sc, e.from, e.to)) return e;
   for (let i = 0; i < def.entries.length; i++) {
     const e = def.entries[i];
     if (!inRange(sc, e.from, e.to)) continue;

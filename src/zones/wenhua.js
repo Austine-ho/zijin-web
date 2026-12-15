@@ -50,7 +50,8 @@ export default {
     K.nodes({ s: [0, -42], c: [0, 10], wb: [-48, 4], eb: [48, 4], wg: [-48, 2], eg: [48, 2], wy: [-48, wy.main.door.z], wh: [48, wh.main.door.z], hf: [-48, -26], wyg: [48, -26] });
     K.edges(['s', 'c'], ['c', 'wb'], ['c', 'eb'], ['wb', 'wy'], ['eb', 'wh'], ['s', 'hf'], ['s', 'wyg']);
     K.A('gate_s', 0, 0, -44, 0, 's', true);
-    K.A('studio', -45, 0, -26, Math.PI, 'hf'); K.A('studio2', -51, 0, -26.5, Math.PI, 'hf');
+    K.A('studio', -45, 0, -26, Math.PI, 'hf'); K.A('meet_wya', -47, 0, -21, 1.11, 'hf'); K.A('meet_wyb', -45.4, 0, -20.2, -2.03, 'hf');   // 案件：如意館密談
+    K.A('studio2', -51, 0, -26.5, Math.PI, 'hf');
     K.A('wenyuan', 48, 0, -27, Math.PI, 'wyg');
     K.A('wy_front', -48, wy.main.terraceTop, wy.main.door.z + 0.6, Math.PI, 'wy');
     K.A('wh_front', 48, wh.main.terraceTop, wh.main.door.z + 0.6, Math.PI, 'wh');

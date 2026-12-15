@@ -14,13 +14,21 @@ python3 -m http.server 8791
 瀏覽器開 <http://127.0.0.1:8791/>（不能雙擊 index.html，`file://` 會擋模組載入）。
 手機測試：同一個 Wi-Fi，server 改 `--bind 0.0.0.0`，手機開 `http://電腦區網IP:8791/`。
 
-**目前主線玩法：第一案「子時刺駕」**——十二時辰輪迴推理（設計與理由見 `DESIGN.md`，程式在 `src/case.js`）。
-卯時到子時（現實約 21 分鐘）一輪；竊聽、搜查、問話、喬裝，湊齊五個詞推理後向阿桂或皇上揭發；子時未破案就回到卯時，線索保留。
+**目前主線玩法：十二時辰輪迴推理**（設計與理由見 `DESIGN.md`）。竊聽、搜查、問話、喬裝，湊齊五個詞推理後向阿桂或皇上揭發；期限到了沒破案就回到卯時，線索保留。
+
+| 案件 | 期限 | 真相（開案隨機抽一種） |
+| --- | --- | --- |
+| 第一案「子時刺駕」`src/cases/zisha.js` | 卯時→子時 | `chief` 總管太監＋燕窩粥＋砒霜／`heshen` 和珅＋安神湯＋烏頭 |
+| 第二案「快雪時晴」`src/cases/kuaixue.js` | 卯時→亥時 | `eunuch` 御前太監＋洗衣車＋戌時＋古董商／`scholar` 四庫館臣＋書箱＋酉時＋和珅 |
+
+引擎在 `src/case.js`：讀案件資料、隨機抽真相、把該版本的人物日程放進 `npcData.js` 的 `OVERRIDE`（優先於平日作息）。
+加新案：照 `cases/*.js` 的格式寫 `leads`（talk／listen／search／outfit／save）、`answer`、`schedule`、`endings`，再登記到 `case.js` 的 `CASES`。
+新密談需要的站位用 `K.A()` 加在場景檔裡（例如 `meet_tya`、`bribe`）。
 舊的三路線跑腿任務（`quests.js`）已停用（`game.quests.active = () => []`），資料保留。
 
 線上版（手機直接開）：<https://austine-ho.github.io/zijin-web/>（GitHub Pages，`web/` 推到 Austine-ho/zijin-web 的 main 即更新）。
 
-除錯參數：`?autostart&nocine` 跳過片頭直接開局；`?debug`（fps／draw calls／座標）、`?hour=9.5`（開局時間，24 小時制）、`?speed=20`、`?autostart&route=maid`（跳過標題）。
+除錯參數：`?autostart&nocine&case=kuaixue&variant=scholar` 跳過片頭、指定案件與真相直接開局；`?debug`（fps／draw calls／座標）、`?hour=9.5`（開局時間，24 小時制）、`?speed=20`、`?autostart&route=maid`（跳過標題）。
 
 ## 內容
 
@@ -75,7 +83,8 @@ web/
     ├── audio.js     背景音樂（WebAudio 增益對齊響度、依情境交叉淡入；第一次點擊才解鎖聲音）
     ├── guide.js     任務指引（目標標記、距離、目標所在區、點任務欄自動前往）
     ├── tutorial.js  新手教學提示
-    ├── case.js      第一案：線報資料、竊聽、禁地可疑度、喬裝、輪迴、推理、結局、密錄面板
+    ├── case.js      案件引擎：竊聽、禁地可疑度、喬裝、輪迴、推理、結局、選案、密錄面板
+    ├── cases/       案件資料（zisha 子時刺駕、kuaixue 快雪時晴）
     ├── quests.js    任務資料與引擎（talk / interact / reach / defeat / item）
     ├── combat.js    氣血、出招、夜行刺客
     ├── items.js     道具

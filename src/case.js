@@ -1,91 +1,22 @@
-// 第一案「子時刺駕」：十二時辰輪迴推理（設計見 DESIGN.md）。
-// 一天＝卯時到子時。子時一到皇上駕崩 → 回到卯時；線索（知識）保留，衣裳、被發現的密談歸零。
-// 動詞：竊聽（listen）、搜查（search）、問話（talk）、喬裝（outfit）、推理（五格填空）。
+// 案件引擎：十二時辰輪迴推理（設計見 DESIGN.md；案件資料在 src/cases/）。
+// 一天＝案件的 start 到 end。時間到就失敗 → 回到開頭；線索（知識）保留，衣裳、被發現的密談歸零。
+// 動詞：竊聽（listen）、搜查（search）、問話（talk）、喬裝（outfit）、攔截（save）、推理（五格填空）。
+// 每個案件有數種「真相」（variants），開案時隨機抽一種，人物日程（OVERRIDE）跟著換。
 import * as THREE from 'three';
-import { NPCS, entryFor } from './npcData.js';
+import { NPCS, entryFor, OVERRIDE } from './npcData.js';
 import { ZONES } from './zones/index.js';
+import zisha from './cases/zisha.js';
+import kuaixue from './cases/kuaixue.js';
 
+export const CASES = [zisha, kuaixue];
+const BY_ID = Object.fromEntries(CASES.map(c => [c.id, c]));
 const SC = '子丑寅卯辰巳午未申酉戌亥';
-export const START_MIN = 6 * 60, END_MIN = 23 * 60;
 const DEF = Object.fromEntries(NPCS.map(d => [d.id, d]));
 const nameOf = (id) => DEF[id]?.title ?? id;
 const zoneName = (id) => ZONES[id]?.name?.split(' · ')[0] ?? '';
-const NW = '09_Zone_Neiwufu', TY = '10_Zone_Taiyiyuan', CP = '12_Zone_ColdPalace', RY = 'Room_Yangxin', SW = '11_Zone_Shenwumen', QQ = '04_Zone_Qianqingmen';
-
-// ── 推理：五格填空 ──
-const SLOTS = [['who', '主使'], ['why', '動機'], ['hand', '下手者'], ['via', '下毒的載體'], ['poison', '毒物']];
-const ANSWER = { who: '總管太監', why: '替兄報文字獄之仇', hand: '御膳房幫廚', via: '燕窩粥', poison: '砒霜' };
-const sentence = (s, blank = (k) => `【${s[k] || '？'}】`) =>
-  `${blank('who')}為了${blank('why')}，指使${blank('hand')}，在子時的${blank('via')}裡下了${blank('poison')}。`;
-
-// ── 線報：每一條是一個「何時、何地、做什麼」的機會（像《Hitman》的 Opportunity、《穆修拉的假面》的手冊）──
-// known：開局就知道的傳聞；after：得到其中任一線索後才出現。
-export const LEADS = [
-  { id: 'astro', type: 'talk', npc: 'astronomer', zone: SW, known: true, title: '欽天監的預言',
-    hint: '欽天監監正今早說了句「帝星有厄」，臉色很難看。',
-    text: '（監正盯著你，臉色發白）……你身上有股不屬於今日的氣。你見過子時了，是不是？\n\n熒惑守心，帝星有厄——禍從口入。去問問給皇上做吃的、配藥的人。',
-    clue: { title: '禍從口入', words: {} } },
-  { id: 'kitchen', type: 'talk', npc: 'cook', zone: NW, known: true, title: '御廚的抱怨',
-    hint: '御膳房的御廚掌管皇上每一口吃的。',
-    text: '皇上子時的宵夜？向來是一碗冰糖燕窩粥，我親手燉。\n\n可今兒怪了——總管公公特意交代，粥由幫廚小順子送進養心殿，不許我插手。',
-    clue: { title: '子時的燕窩粥換人送', words: { hand: ['御膳房幫廚'], via: ['燕窩粥'] } } },
-  { id: 'ty_deal', type: 'listen', npcs: ['physician2', 'cook2'], zone: TY, sc: [6, 6], after: ['kitchen', 'astro'], title: '藥圃角落的交易',
-    hint: '午時，有人看見幫廚小順子溜去太醫院藥圃。',
-    lines: [['physician2', '東西在這兒。一錢，多一分都沒有。'], ['cook2', '孫爺放心，銀子事成之後，總管公公一文不少。'],
-      ['physician2', '這可是砒霜！要是驗出來，咱倆都得凌遲。'], ['cook2', '驗不出來——御膳房那塊試毒的銀牌，早讓人換了。'], ['physician2', '……我什麼都沒說，你什麼都沒拿。走吧。']],
-    clue: { title: '一錢砒霜', words: { poison: ['砒霜'], hand: ['太醫院吏目'], who: ['總管太監'] } } },
-  { id: 'cabinet', type: 'search', zone: TY, at: [0, 1.2, -9.4], r: 3.2, after: ['astro', 'ty_deal'], title: '百子櫃的取藥簿', label: '翻查百子櫃取藥簿',
-    hint: '太醫院正堂百子櫃旁擺著取藥簿——閒雜人等進不了正堂。',
-    text: '百子櫃最下層「砒石」一格，少了一錢。\n\n取藥簿上今天的簽名：孫吏目。用途一欄寫著——「滅鼠」。',
-    clue: { title: '取藥簿上的簽名', words: { poison: ['砒霜'], hand: ['太醫院吏目'] } } },
-  { id: 'silver', type: 'search', zone: NW, at: [30, 1.2, 6.4], r: 3.4, sc: [7, 11], after: ['ty_deal'], title: '試毒銀牌', label: '拿起灶邊的試毒銀牌',
-    hint: '御膳房灶邊掛著試毒的銀牌，未時以後沒人看著。',
-    text: '你拿起試毒銀牌，輕得不對勁。用指甲一刮，露出灰白的錫色。\n\n真的銀牌被調了包——今晚的粥就算有毒，也驗不出來。',
-    clue: { title: '銀牌是錫做的', words: { via: ['燕窩粥'] } } },
-  { id: 'cold_meet', type: 'listen', npcs: ['chief', 'cook2'], zone: CP, sc: [9, 9], after: ['ty_deal', 'silver'], title: '冷宮的密會',
-    hint: '酉時天黑以後，冷宮院裡有人碰頭。',
-    lines: [['chief', '亥時正刻，粥送進養心殿，親手端到御榻前。'], ['cook2', '公公，事成之後……真能放我出宮？'], ['chief', '出宮、置地、娶媳婦，都依你。'],
-      ['cook2', '可那是皇上啊……'], ['chief', '皇上？三年前我哥哥人頭落地的時候，皇上眼睛都沒眨一下。']],
-    clue: { title: '總管太監的私仇', words: { who: ['總管太監'] } } },
-  { id: 'laborer', type: 'talk', npc: 'laborer', zone: CP, after: ['cold_meet'], title: '老嬤嬤的往事',
-    hint: '辛者庫的老嬤嬤在宮裡四十年，誰的底細她都知道。',
-    text: '總管公公？他原姓王，江西人。三年前他哥哥寫了本字書，叫什麼《字貫》，說是犯了聖諱……一家子都沒了。\n\n（壓低聲音）他每到夜裡，就來冷宮燒紙。',
-    clue: { title: '《字貫》案', words: { why: ['替兄報文字獄之仇'] } } },
-  { id: 'letter', type: 'search', zone: CP, anchor: 'cold_yard', up: 0.8, r: 3, sc: [9, 11], after: ['laborer', 'cold_meet'], title: '火盆裡的殘信', label: '撥開火盆裡的紙灰',
-    hint: '冷宮院角的火盆，入夜後有人來燒紙。',
-    text: '半張燒焦的信：\n「……兄錫侯以《字貫》一案伏誅，闔門十餘口……弟忍辱侍君三十年，今當以血還血……」',
-    clue: { title: '燒剩的半封信', words: { why: ['替兄報文字獄之仇'] } } },
-  { id: 'heshen', type: 'listen', npcs: ['heshen', 'e_ledger'], zone: NW, sc: [9, 10], known: true, title: '和珅的帳',
-    hint: '灑掃太監說：和大人傍晚常在內務府關起門來算帳。',
-    lines: [['heshen', '這筆三萬兩，記到河工上。'], ['e_ledger', '大人，河工去年才撥過……要是皇上問起……'],
-      ['heshen', '皇上要知道的只有一件事：萬壽無疆。其他的，有我。'], ['e_ledger', '嗻……']],
-    clue: { title: '三萬兩的去向', words: { who: ['和珅'], why: ['掩蓋貪墨庫銀'] } } },
-  { id: 'consort', type: 'listen', npcs: ['consort', 'physician'], zone: TY, sc: [8, 8], known: true, title: '令妃的秘密',
-    hint: '儲秀宮的宮女說：令妃娘娘申時常獨自出門，不讓人跟。',
-    lines: [['consort', '這脈……你照實說。'], ['physician', '恭喜娘娘，是喜脈，已兩月有餘。'],
-      ['consort', '先別聲張。這宮裡，有了孩子的人最招人恨。'], ['physician', '臣明白。安胎藥臣親自煎，不經旁人之手。']],
-    clue: { title: '令妃的喜脈', words: { who: ['令妃'], why: ['爭寵'], via: ['安胎藥'] } } },
-  { id: 'agui', type: 'talk', npc: 'agui', zone: QQ, known: true, title: '阿桂的疑心',
-    hint: '軍機大臣阿桂兼管宮禁防務，辰時、未時在軍機處。',
-    text: '夜裡的刺客？幾隻耗子罷了。\n\n怪的是，每回刺客一鬧，養心殿的侍衛就被調去追——誰調的？總管太監的手令。',
-    clue: { title: '被調走的侍衛', words: { hand: ['夜襲刺客'], poison: ['刀劍'] } } },
-  // 衣裳（每一輪都要重新拿）
-  { id: 'robe_doc', type: 'outfit', look: 'physician', zone: CP, at: [24, 1.2, -0.6], r: 2.6, known: true, title: '借一套御醫官服', label: '取走晾著的御醫官服',
-    hint: '辛者庫晾著各宮送洗的衣裳。穿上御醫官服，就能進太醫院正堂。' },
-  { id: 'robe_guard', type: 'outfit', look: 'guard', zone: CP, at: [36, 1.2, -0.6], r: 2.6, known: true, title: '借一套侍衛號衣', label: '取走晾著的侍衛號衣',
-    hint: '穿上侍衛號衣，入夜後就能進養心殿。' },
-  // 最後一搏：亥時打翻燕窩粥（保駕結局）
-  { id: 'soup', type: 'soup', zone: RY, anchor: 'soup', up: 1, r: 2.6, sc: [11, 11], after: ['silver', 'cold_meet', 'kitchen'], title: '打翻燕窩粥', label: '「不小心」打翻燕窩粥',
-    hint: '亥時，燕窩粥會送到養心殿御榻前。來得及的話……' },
-];
-const CLUE_LEADS = LEADS.filter(l => l.clue);
-const L = Object.fromEntries(LEADS.map(l => [l.id, l]));
-
-// 禁地：身分不對，被人看見就累積可疑度
-const RESTRICT = [
-  { zone: TY, area: (p) => p.z < -1, allow: ['physician'], name: '太醫院正堂', who: '御醫', text: '太醫院正堂，閒雜人等不得入內！' },
-  { zone: RY, sc: [9, 0], allow: ['guard'], name: '養心殿（入夜）', who: '御前太監', text: '入夜了，萬歲爺歇著，誰准你進來的？' },
-];
+const OUTFIT_NAME = { guard: '侍衛號衣', physician: '御醫官服' };
+const SOLVED_KEY = 'zj_solved';
+const solved = () => { try { return JSON.parse(localStorage.getItem(SOLVED_KEY) || '[]'); } catch { return []; } };
 const inSc = (sc, [a, b]) => a <= b ? sc >= a && sc <= b : sc >= a || sc <= b;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -98,45 +29,66 @@ export class Case {
   }
   get d() {
     const s = this.g.state.data;
-    return (s.case ??= { loop: 1, clues: [], burned: [], outfit: null, track: null, slots: {}, ending: null, hours: 0, started: false });
+    return (s.case ??= { caseId: 'zisha', variant: 'chief', loop: 1, clues: [], burned: [], outfit: null, track: null, slots: {}, ending: null, hours: 0, started: false });
+  }
+  /** 目前案件＋真相版本合併後的資料（快取） */
+  get C() {
+    const d = this.d, key = d.caseId + '/' + d.variant;
+    if (this._ck === key) return this._c;
+    const c = BY_ID[d.caseId] ?? zisha, v = c.variants[d.variant] ?? Object.values(c.variants)[0];
+    this._ck = key;
+    return (this._c = { ...c, ...v, restrict: [...(c.restrict ?? []), ...(v.restrict ?? [])], clueLeads: v.leads.filter(l => l.clue), L: Object.fromEntries(v.leads.map(l => [l.id, l])) });
+  }
+  sent(s, blank = (k) => `【${s[k] || '？'}】`) { return this.C.sentence(blank); }
+  /** 把這個真相版本的人物日程套上（main.js 讀檔時、開案時呼叫） */
+  applySchedule() {
+    for (const k of Object.keys(OVERRIDE)) delete OVERRIDE[k];
+    Object.assign(OVERRIDE, this.C.schedule ?? {});
   }
   get look() { return this.d.outfit ?? 'eunuch'; }
   has(id) { return this.d.clues.includes(id); }
   known(l) { return l.known || (l.after ?? []).some(c => this.has(c)); }
   words(slot) {
     const out = [];
-    for (const l of CLUE_LEADS) if (this.has(l.id)) for (const w of l.clue.words[slot] ?? []) if (!out.includes(w)) out.push(w);
+    for (const l of this.C.clueLeads) if (this.has(l.id)) for (const w of l.clue.words[slot] ?? []) if (!out.includes(w)) out.push(w);
     return out;
   }
 
   // ── 開局／輪迴 ──
-  async newGame() {
-    const g = this.g; g.state.data.case = null; this.d.started = true;
-    g.clock.set(START_MIN, 1);
-    await this.cinematic([
-      '乾隆四十五年，臘月。', '你是剛進宮三天的小太監，小福子。', '那一夜，子時——', '養心殿傳出一聲驚呼。', '皇上駕崩了。', '……',
-      '然後，你在卯時的鐘聲裡醒來。', '又是同一天。', '這一次，找出兇手。'], { red: [3, 4] });
+  /** 開新案：先選案件（沒指定時），再隨機抽一種真相 */
+  async newGame(caseId, variant) {
+    const g = this.g;
+    if (!caseId) {
+      const done = solved();
+      const i = await this.choose('選擇案件', CASES.map(c => `${c.no}「${c.title}」${done.includes(c.id) ? '（已破）' : ''}\n${c.blurb}`).join('\n\n') + '\n\n每次開案，真相都可能不同。',
+        CASES.map(c => `${c.no}「${c.title}」`));
+      caseId = CASES[i].id;
+    }
+    const c = BY_ID[caseId], keys = Object.keys(c.variants);
+    g.state.data.case = null;
+    Object.assign(this.d, { caseId, variant: keys.includes(variant) ? variant : keys[Math.floor(Math.random() * keys.length)], started: true });
+    this.applySchedule();
+    g.clock.set(this.C.start, 1);
+    await this.cinematic(this.C.intro, { red: this.C.introRed });
     await g.travel('01_Zone_Wumen', 'default', 'map');
-    g.ui.dialog('密錄', '你記得昨夜發生的一切——而別人都不記得。\n\n子時一到，一切重來；但你查到的線索會留下。', 'seal');
-    g.ui.dialog('密錄', '・左上角是正在追的「線報」，點一下自動前往\n・密談要靠近才聽得清，太近會被發現\n・打坐可快進到下一個時辰\n・湊齊五個詞，在「密錄」裡推理、揭發', 'seal');
+    for (const t of this.C.help) g.ui.dialog('密錄', t, 'seal');
   }
   async die(reason = 'poison') {
     if (this.busy) return; this.busy = true;
     const g = this.g; g.input.enabled = false;
-    const lines = reason === 'framed'
-      ? ['「大膽奴才，竟敢誣陷！」', '你被拖到午門外，杖責八十。', '……', '卯時的鐘聲，又響了。']
-      : ['子時。', '養心殿傳出一聲驚呼——', '皇上駕崩。', '……', '卯時的鐘聲，又響了。'];
-    await this.cinematic([...lines, `第 ${this.d.loop + 1} 次輪迴`], { red: reason === 'framed' ? [1] : [1, 2] });
+    const framed = reason === 'framed';
+    const lines = framed ? ['「大膽奴才，竟敢誣陷！」', '你被拖到午門外，杖責八十。', '……', '卯時的鐘聲，又響了。'] : this.C.death;
+    await this.cinematic([...lines, `第 ${this.d.loop + 1} 次輪迴`], { red: framed ? [1] : this.C.deathRed });
     this.resetLoop();
     g.input.enabled = true; this.busy = false;
   }
   resetLoop() {
     const g = this.g, d = this.d;
     d.loop++; d.burned = []; d.outfit = null; this.sus = 0; this.listen = null;
-    g.clock.set(START_MIN, 1);
+    g.clock.set(this.C.start, 1);
     g.combat.hp = g.combat.maxHp;
     g.travel('01_Zone_Wumen', 'default', 'map');
-    g.ui.toast(`第 ${d.loop} 次輪迴 · 已知線索 ${d.clues.length}/${CLUE_LEADS.length}`, 3200);
+    g.ui.toast(`第 ${d.loop} 次輪迴 · 已知線索 ${d.clues.length}/${this.C.clueLeads.length}`, 3200);
   }
 
   // ── 每幀 ──
@@ -145,7 +97,7 @@ export class Case {
     if (!d.started || g.mode !== 'play' || g.busy || this.busy || d.ending) { this.hideBars(); return; }
     d.hours += dt * g.clock.rate / 60;
     const m = g.clock.minute;
-    if (m >= END_MIN || m < START_MIN - 90) { this.die(); return; }
+    if (m >= this.C.end || m < this.C.start - 90) { this.die(); return; }
     this.updateCountdown(m);
     this.updateListen(dt);
     this.updateSuspicion(dt);
@@ -153,8 +105,8 @@ export class Case {
     this.drawBubbles();
   }
   updateCountdown(m) {   // 時辰牌第三行改成倒數（第幾輪寫在任務欄）
-    const left = END_MIN - m, el = $('dayName');
-    const txt = left > 120 ? `距子時${Math.floor(left / 120)}時辰` : `距子時${Math.ceil(left / 15)}刻`;
+    const left = this.C.end - m, el = $('dayName'), dl = SC[Math.floor((this.C.end / 60 + 1) / 2) % 12];
+    const txt = left > 120 ? `距${dl}時${Math.floor(left / 120)}時辰` : `距${dl}時${Math.ceil(left / 15)}刻`;
     if (this._cd !== txt) { el.textContent = txt; this._cd = txt; }
     $('clockBox').classList.toggle('urgent', left <= 120);
   }
@@ -164,7 +116,7 @@ export class Case {
   activeTalks() {
     const g = this.g, dir = g.director; if (!dir) return [];
     const out = [];
-    for (const l of LEADS) {
+    for (const l of this.C.leads) {
       if (l.type !== 'listen' || l.zone !== g.zone.id || this.has(l.id) || this.d.burned.includes(l.id) || !inSc(g.clock.sc, l.sc)) continue;
       const as = l.npcs.map(id => dir.actors.get(id));
       if (as.some(a => !a || a.mode === 'walk' || a.mode === 'leaving')) continue;
@@ -204,9 +156,9 @@ export class Case {
   /** 禁地可疑度 */
   updateSuspicion(dt) {
     const g = this.g, p = g.player.pos, bar = $('susBar');
-    const rule = RESTRICT.find(r => r.zone === g.zone.id && (!r.sc || inSc(g.clock.sc, r.sc)) && (!r.area || r.area(p)));
+    const rule = this.C.restrict.find(r => r.zone === g.zone.id && (!r.sc || inSc(g.clock.sc, r.sc)) && (!r.area || r.area(p)));
     const bad = rule && !rule.allow.includes(this.look);
-    if (rule && rule !== this._rule) { if (bad) g.ui.toast(`【${rule.name}】${rule.allow.includes('guard') ? '只有侍衛能進出' : '只有御醫能進出'}——別被人看見`, 2800); }
+    if (rule && rule !== this._rule) { if (bad) g.ui.toast(`【${rule.name}】只有穿${rule.allow.map(k => OUTFIT_NAME[k]).join('或')}的人能進出——別被人看見`, 2800); }
     this._rule = rule;
     let seen = 0, seer = null;
     if (bad) for (const a of g.director?.actors.values() ?? []) {
@@ -226,7 +178,7 @@ export class Case {
     const g = this.g; this.sus = 0; this.busy = true;
     g.ui.dialog(rule.who, `「站住！${rule.text}」\n\n你被扭送出去，挨了二十板子，在午門外趴了一個時辰。身上的衣裳也被扒走了。`, 'guard');
     this.d.outfit = null;
-    g.clock.set(Math.min(END_MIN - 5, g.clock.minute + 60), g.clock.day);
+    g.clock.set(Math.min(this.C.end - 5, g.clock.minute + 60), g.clock.day);
     await g.travel('01_Zone_Wumen', 'default', 'door');
     this.busy = false;
   }
@@ -273,8 +225,8 @@ export class Case {
     if (d.track === l.id) d.track = null;
     g.music.sfx('gong', 0.8);
     const ws = Object.values(l.clue.words).flat();
-    const fresh = LEADS.filter(x => !x.known && x.after?.includes(l.id) && x.after.filter(c => this.has(c)).length === 1);
-    g.ui.toast(`密錄新增【${l.clue.title}】 ${d.clues.length}/${CLUE_LEADS.length}`, 3000);
+    const fresh = this.C.leads.filter(x => !x.known && x.after?.includes(l.id) && x.after.filter(c => this.has(c)).length === 1);
+    g.ui.toast(`密錄新增【${l.clue.title}】 ${d.clues.length}/${this.C.clueLeads.length}`, 3000);
     if (l.type === 'listen') g.ui.dialog('竊聽所得 · ' + l.clue.title, l.lines.map(([w, t]) => `${nameOf(w)}：「${t}」`).join('\n') +
       (ws.length ? `\n\n【新詞】${ws.join('、')}` : '') + (fresh.length ? `\n【新線報】${fresh.map(f => f.title).join('、')}` : ''), 'seal');
     else if (ws.length || fresh.length) g.ui.dialog('密錄', (ws.length ? `【新詞】${ws.join('、')}` : '') + (fresh.length ? `\n【新線報】${fresh.map(f => f.title).join('、')}` : ''), 'seal');
@@ -289,8 +241,8 @@ export class Case {
   }
   findAction(center) {
     const g = this.g; if (!this.d.started || this.d.ending) return null;
-    for (const l of LEADS) {
-      if (!['search', 'outfit', 'soup'].includes(l.type) || l.zone !== g.zone.id) continue;
+    for (const l of this.C.leads) {
+      if (!['search', 'outfit', 'save'].includes(l.type) || l.zone !== g.zone.id) continue;
       if (l.sc && !inSc(g.clock.sc, l.sc)) continue;
       if (l.type === 'search' && this.has(l.id)) continue;
       if (l.type === 'outfit' && this.look === l.look) continue;
@@ -304,15 +256,15 @@ export class Case {
     if (l.type === 'search') { g.ui.dialog(l.title, l.text, 'letter'); this.gain(l); return; }
     if (l.type === 'outfit') {
       this.d.outfit = l.look; g.player.setLook(l.look); g.music.sfx('pickup');
-      g.ui.toast(`換上了${l.look === 'guard' ? '侍衛號衣' : '御醫官服'}（被侍衛拿下就會被扒走）`, 2800); g.saveNow(); return;
+      g.ui.toast(`換上了${OUTFIT_NAME[l.look]}（被侍衛拿下就會被扒走）`, 2800); g.saveNow(); return;
     }
-    if (l.type === 'soup') this.ending('save');
+    if (l.type === 'save') this.ending('save');
   }
   /** 交談：線報人物說關鍵台詞；湊齊推理後找皇上／阿桂揭發 */
   onTalk(a) {
     const id = a.def.id, d = this.d; if (!d.started || d.ending) return null;
-    if ((id === 'qianlong' || id === 'agui') && SLOTS.every(([k]) => d.slots[k])) { this.accuse(a); return { handled: true }; }
-    const l = LEADS.find(x => x.type === 'talk' && x.npc === id && this.known(x));
+    if (this.C.accusers.includes(id) && this.C.slots.every(([k]) => d.slots[k])) { this.accuse(a); return { handled: true }; }
+    const l = this.C.leads.find(x => x.type === 'talk' && x.npc === id && this.known(x));
     if (id === 'laborer' && !l) return { text: '各宮送洗的衣裳都在我這兒晾著：御醫的官服、侍衛的號衣……\n\n（瞇眼看你）你要「借」？別讓人瞧見就成。' };
     if (!l) return null;
     setTimeout(() => this.gain(l), 50);
@@ -321,37 +273,38 @@ export class Case {
 
   wantsTalk(a) {
     const id = a.def.id, d = this.d; if (!d.started || d.ending) return false;
-    if ((id === 'qianlong' || id === 'agui') && SLOTS.every(([k]) => d.slots[k])) return 'accuse';
-    return LEADS.some(x => x.type === 'talk' && x.npc === id && this.known(x) && !this.has(x.id));
+    if (this.C.accusers.includes(id) && this.C.slots.every(([k]) => d.slots[k])) return 'accuse';
+    return this.C.leads.some(x => x.type === 'talk' && x.npc === id && this.known(x) && !this.has(x.id));
   }
   // ── 推理與結局 ──
-  wrongCount(s = this.d.slots) { return SLOTS.filter(([k]) => s[k] !== ANSWER[k]).length; }
+  wrongCount(s = this.d.slots) { return this.C.slots.filter(([k]) => s[k] !== this.C.answer[k]).length; }
   async accuse(a) {
     const g = this.g, s = this.d.slots;
-    const ok = await this.choose(`向${a.def.title}揭發？`, sentence(s) + '\n\n說錯了，就是誣告——', ['揭發！', '再想想']);
+    const ok = await this.choose(`向${a.def.title}揭發？`, this.sent(s) + '\n\n說錯了，就是誣告——', ['揭發！', '再想想']);
     if (ok !== 0) return;
     if (this.wrongCount() === 0) this.ending('truth');
     else this.die('framed');
   }
   ending(kind) {
-    const g = this.g, d = this.d;
-    const E = {
-      truth: { title: '真相大白', seal: '破案',
-        text: `${sentence(ANSWER, k => `「${ANSWER[k]}」`)}\n\n亥時未到，阿桂帶人圍了御膳房。幫廚小順子當場招供，孫吏目跪在百子櫃前磕頭；總管太監站在冷宮的火盆邊，把最後一張紙燒完，才讓人綁走。\n\n子時。養心殿很安靜。\n皇上看完你的密錄，沉默良久，只說了一句：「《字貫》那案子……朕再看看。」\n\n卯時的鐘聲響起——這一次，是新的一天。` },
-      save: { title: '保駕', seal: '半解',
-        text: '你一個踉蹌撞翻了托盤，燕窩粥潑了一地。銀筷子插進去——沒變色，可旁邊的貓舔了兩口，就再也沒起來。\n\n皇上活下來了。可幫廚小順子趁亂跑了，主使是誰，沒人說得清。\n\n……你知道，真兇還在這座紫禁城裡。' },
-    }[kind];
+    const g = this.g, d = this.d, C = this.C;
+    const E = kind === 'truth'
+      ? { title: '真相大白', seal: '破案', text: `${C.sentence(k => `「${C.answer[k]}」`)}\n\n${C.endings.truth}` }
+      : { title: '半解', seal: '未竟', text: C.endings.save };
     d.ending = kind; g.saveNow(); g.music.sfx('gong');
+    if (kind === 'truth') { const s = solved(); if (!s.includes(C.id)) { s.push(C.id); localStorage.setItem(SOLVED_KEY, JSON.stringify(s)); } }
+    const next = CASES[CASES.findIndex(c => c.id === C.id) + 1];
     const grade = kind !== 'truth' ? '' : d.loop <= 1 ? '神探（一輪破案）' : d.loop <= 3 ? '明察秋毫' : '水落石出';
-    $('ending').innerHTML = `<div class="endCard"><div class="endSeal">${E.seal}</div><h2>${E.title}</h2><p>${esc(E.text).replace(/\n/g, '<br>')}</p>
-      <div class="endStats"><span>輪迴 <b>${d.loop}</b> 次</span><span>線索 <b>${d.clues.length}/${CLUE_LEADS.length}</b></span><span>歷時 <b>${Math.max(1, Math.round(d.hours / 2))}</b> 個時辰</span>${grade ? `<span>評價 <b>${grade}</b></span>` : ''}</div>
-      <div class="endBtns">${kind === 'save' ? '<button data-k="again">回到卯時，揪出主使</button>' : ''}<button data-k="new">重新開始</button><button data-k="stay">留在紫禁城閒逛</button></div></div>`;
+    $('ending').innerHTML = `<div class="endCard"><div class="endSeal">${E.seal}</div><h2>${C.no}「${C.title}」· ${E.title}</h2><p>${esc(E.text).replace(/\n/g, '<br>')}</p>
+      <div class="endStats"><span>輪迴 <b>${d.loop}</b> 次</span><span>線索 <b>${d.clues.length}/${C.clueLeads.length}</b></span><span>歷時 <b>${Math.max(1, Math.round(d.hours / 2))}</b> 個時辰</span>${grade ? `<span>評價 <b>${grade}</b></span>` : ''}</div>
+      <div class="endBtns">${kind === 'save' ? '<button data-k="again">回到開頭，揪出真兇</button>' : ''}${kind === 'truth' && next ? `<button data-k="next">下一案：${next.title}</button>` : ''}<button data-k="new">選案重玩（真相會變）</button><button data-k="stay">留在紫禁城閒逛</button></div></div>`;
     $('ending').classList.remove('hidden');
     $('ending').querySelectorAll('button').forEach(b => b.onclick = () => {
       $('ending').classList.add('hidden');
-      if (b.dataset.k === 'again') { d.ending = null; this.resetLoop(); }
-      else if (b.dataset.k === 'new') this.newGame();
-      else g.ui.toast('時間照常流逝。想再挑戰，到「設定」旁的密錄按「重新開始」。', 3500);
+      const k = b.dataset.k;
+      if (k === 'again') { d.ending = null; this.resetLoop(); }
+      else if (k === 'next') this.newGame(next.id);
+      else if (k === 'new') this.newGame();
+      else g.ui.toast('時間照常流逝。想再開案，打開「密錄」按「換一案」。', 3500);
     });
   }
 
@@ -381,17 +334,17 @@ export class Case {
   // ── 導引（guide.js 用）：追蹤中的線報在哪 ──
   current() {
     const d = this.d;
-    if (d.track && !this.has(d.track) && L[d.track] && this.known(L[d.track])) return L[d.track];
-    if (SLOTS.every(([k]) => d.slots[k])) return { id: 'accuse', type: 'accuse', title: '揭發主使', hint: '推理已填好：去找阿桂或皇上揭發' };
-    return CLUE_LEADS.find(l => this.known(l) && !this.has(l.id) && !d.burned.includes(l.id))
-      ?? (CLUE_LEADS.every(l => this.has(l.id)) ? { id: 'deduce', type: 'deduce', title: '推理', hint: '打開密錄，把五個詞填進去' } : null);
+    if (d.track && !this.has(d.track) && this.C.L[d.track] && this.known(this.C.L[d.track])) return this.C.L[d.track];
+    if (this.C.slots.every(([k]) => d.slots[k])) return { id: 'accuse', type: 'accuse', title: '揭發', hint: `推理已填好：去找${this.C.accusers.map(nameOf).join('或')}揭發` };
+    return this.C.clueLeads.find(l => this.known(l) && !this.has(l.id) && !d.burned.includes(l.id))
+      ?? (this.C.clueLeads.every(l => this.has(l.id)) ? { id: 'deduce', type: 'deduce', title: '推理', hint: '打開密錄，把五個詞填進去' } : null);
   }
   locate() {
     const g = this.g, l = this.current(); if (!l || !g.zone) return null;
     const here = g.zone.id, sc = g.clock.sc;
     if (l.type === 'accuse') {
-      for (const id of ['agui', 'qianlong']) { const a = g.director?.actors.get(id); if (a && a.mode !== 'leaving') return { pos: a.root.position, up: 2.7, zone: here }; }
-      const e = entryFor(DEF.agui, sc, g.clock.day); return { zone: e?.scene ?? QQ, away: !e };
+      for (const id of this.C.accusers) { const a = g.director?.actors.get(id); if (a && a.mode !== 'leaving') return { pos: a.root.position, up: 2.7, zone: here }; }
+      const e = entryFor(DEF[this.C.accusers[0]], sc, g.clock.day); return { zone: e?.scene ?? '04_Zone_Qianqingmen', away: !e };
     }
     if (l.type === 'deduce') return null;
     if (l.sc && !inSc(sc, l.sc)) return { zone: l.zone, wait: SC[l.sc[0]] };
@@ -407,13 +360,13 @@ export class Case {
   trackerHtml(hint) {
     const l = this.current(), d = this.d;
     const when = l?.sc ? `（${SC[l.sc[0]]}${l.sc[1] !== l.sc[0] ? '～' + SC[l.sc[1]] : ''}時）` : '';
-    return `<div><b>子時刺駕 · 第 ${d.loop} 輪 · 線索 ${d.clues.length}/${CLUE_LEADS.length}</b><span>${l ? `${l.title}${when}：${l.hint}` : '密錄已齊，去揭發吧'}</span>${hint ? `<em>${hint}</em>` : ''}</div>`;
+    return `<div><b>${this.C.title} · 第 ${d.loop} 輪 · 線索 ${d.clues.length}/${this.C.clueLeads.length}</b><span>${l ? `${l.title}${when}：${l.hint}` : '密錄已齊，去揭發吧'}</span>${hint ? `<em>${hint}</em>` : ''}</div>`;
   }
 
   // ── 密錄面板 ──
   renderNotebook(msg = '') {
     const g = this.g, d = this.d, cur = this.current();
-    const rows = LEADS.filter(l => this.known(l) && l.type !== 'soup' || (l.type === 'soup' && this.known(l))).map(l => {
+    const rows = this.C.leads.filter(l => this.known(l)).map(l => {
       const done = this.has(l.id), burned = d.burned.includes(l.id);
       const when = l.sc ? `${SC[l.sc[0]]}${l.sc[1] !== l.sc[0] ? '～' + SC[l.sc[1]] : ''}時 · ` : '';
       const st = done ? '<i class="st ok">✓</i>' : burned ? '<i class="st no">✗</i>' : '<i class="st">•</i>';
@@ -425,23 +378,23 @@ export class Case {
       const ws = this.words(k);
       return `<select data-slot="${k}" aria-label="${label}"><option value="">${label}？</option>${ws.map(w => `<option${d.slots[k] === w ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select>`;
     };
-    const sent = sentence(d.slots, k => sel(k, SLOTS.find(s => s[0] === k)[1]));
+    const sent = this.sent(d.slots, k => sel(k, this.C.slots.find(s => s[0] === k)[1]));
     const html = `<div class="notebook">
-      <p class="nbHead">第 <b>${d.loop}</b> 次輪迴 · 線索 <b>${d.clues.length}/${CLUE_LEADS.length}</b> · 你現在穿著<b>${this.look === 'guard' ? '侍衛號衣' : this.look === 'physician' ? '御醫官服' : '小太監的衣裳'}</b></p>
+      <p class="nbHead">第 <b>${d.loop}</b> 次輪迴 · 線索 <b>${d.clues.length}/${this.C.clueLeads.length}</b> · 你現在穿著<b>${OUTFIT_NAME[this.look] ?? '小太監的衣裳'}</b></p>
       <h4>推理</h4><div class="deduce">${sent}</div>
       <div class="deduceBtns"><button id="nbCheck">推斷</button><span id="nbMsg">${msg}</span></div>
       <h4>線報</h4>${rows}
-      <p class="nbFoot">填好推理後，去找阿桂或皇上「揭發」。錯了就是誣告。<button id="nbRestart">重新開始整個案子</button></p></div>`;
-    g.ui.openPanel('密錄 · 子時刺駕', html, 'case');
+      <p class="nbFoot">填好推理後，去找${this.C.accusers.map(nameOf).join('或')}「揭發」。錯了就是誣告。每次開案，真相都可能不同。<button id="nbRestart">換一案／重新開始</button></p></div>`;
+    g.ui.openPanel(`密錄 · ${this.C.no}「${this.C.title}」`, html, 'case');
     const body = $('panelBody');
     body.querySelectorAll('select').forEach(s => s.onchange = () => { d.slots[s.dataset.slot] = s.value || undefined; g.saveNow(); g.ui.updateQuestTracker(); });
     body.querySelectorAll('[data-track]').forEach(b => b.onclick = () => { d.track = b.dataset.track; g.ui.updateQuestTracker(); this.renderNotebook(); });
     $('nbCheck').onclick = () => {
-      if (!SLOTS.every(([k]) => d.slots[k])) return this.renderNotebook('還有空格沒填。');
+      if (!this.C.slots.every(([k]) => d.slots[k])) return this.renderNotebook('還有空格沒填。');
       const w = this.wrongCount();
       this.renderNotebook(w === 0 ? '每一環都扣上了。去揭發吧！' : w <= 2 ? `有 ${w} 格不對。` : '跟真相還差得遠……');
     };
-    $('nbRestart').onclick = async () => { if (await this.choose('重新開始？', '所有線索都會忘記，從第一輪重來。', ['重新開始', '取消']) === 0) { g.ui.closePanel(); this.newGame(); } };
+    $('nbRestart').onclick = () => { g.ui.closePanel(); this.newGame(); };
   }
 }
 const wait = (ms) => new Promise(r => setTimeout(r, ms));

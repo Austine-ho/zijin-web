@@ -54,6 +54,7 @@ export default {
     for (const z of [32, 14]) { lanternPost(b, -4, 0, z); lanternPost(b, 4, 0, z); }
     borrowedScenery(b, { minR: 110, maxR: 220, count: 28, seed: 111, exclude: (x, z) => z < -60 && Math.abs(x) < 80 });
 
+    K.A('bribe', -7.2, 0, -18.6, -2.21, 'gate');   // 案件：神武門塞銀子
     K.nodes({ s: [0, 38], c: [0, 10], gate: [0, -20], obs_b: [58, 22], obs: [44, 21], qt: [-42, 25] });
     K.edges(['s', 'c'], ['c', 'gate'], ['c', 'obs_b'], ['obs_b', 'obs'], ['c', 'qt']);
     K.A('gate_s', 0, 0, 40, Math.PI, 's', true);
