@@ -31,6 +31,20 @@ https://pixabay.com/service/license-summary/ — 都是 Pixabay 上沒有標「A
 | `audio/night.mp3` | 夜晚室外 | Asian Nightscape | VPRODMUSIC_Asia_BGM | https://pixabay.com/music/world-asian-nightscape-144768/ |
 | `audio/battle.mp3` | 戰鬥 | Chinese Pipa with Japanese Taiko Drums | Prettysleepy | https://pixabay.com/music/china-chinese-pipa-with-japanese-taiko-drums-354290/ |
 
+### 音效（同上 Pixabay Content License；已裁短、轉單聲道）
+| 檔案 | 來源 |
+| --- | --- |
+| `audio/sfx/swing.mp3` | Sword Slash and Swing — DavidDumaisAudio — https://pixabay.com/sound-effects/film-special-effects-sword-slash-and-swing-185432/ |
+| `audio/sfx/hit.mp3` | Sword Hit — freesound_community — https://pixabay.com/sound-effects/film-special-effects-sword-hit-7160/ |
+| `audio/sfx/punch.mp3` | Punch 03 — Universfield — https://pixabay.com/sound-effects/film-special-effects-punch-03-352040/ |
+| `audio/sfx/hurt.mp3` | Male Hurt Sound — freesound_community — https://pixabay.com/sound-effects/people-male-hurt-sound-95206/ |
+| `audio/sfx/pickup.mp3` | Coin Pickup — freesound_community — https://pixabay.com/sound-effects/film-special-effects-coin-pickup-98269/ |
+| `audio/sfx/page.mp3` | Book Page Turn — freesound_community — https://pixabay.com/sound-effects/film-special-effects-book-page-turn-104314/ |
+| `audio/sfx/gong.mp3` | Gong — freesound_community — https://pixabay.com/sound-effects/film-special-effects-gong-79191/ |
+| `audio/sfx/bell.mp3` | Bianzhong Bell Sound Effect — PROFESSIONALSFX — https://pixabay.com/sound-effects/musical-bianzhong-bell-sound-effect-526859/ |
+
+App 圖示 `art/icon-*.png` 由 `art/ui/title_bg_mobile.jpg`（Gemini 產圖）裁切。
+
 ## ez-tree（MIT License）
 Copyright (c) 2024 Daniel Greenheck — https://github.com/dgreenheck/ez-tree
 程式庫與內附的樹皮／葉片貼圖在 `vendor/ez-tree/`（含 LICENSE）。MIT 授權可商用，需保留版權聲明。

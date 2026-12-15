@@ -1,0 +1,16 @@
+{
+  "name": "紫禁長歌：宮闕密錄",
+  "short_name": "紫禁長歌",
+  "description": "乾隆年間紫禁城 3D 宮廷武俠：十二時辰作息、輕功、任務與晉升。",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1a0f0c",
+  "theme_color": "#1a0f0c",
+  "icons": [
+    { "src": "art/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "art/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

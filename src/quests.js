@@ -157,7 +157,7 @@ export class Quests {
     const st = this.s.quests[q.id];
     st.step++; st.count = 0; st.got = [];
     if (st.step >= q.steps.length) { st.done = true; this.complete(q); }
-    else { this.g.ui.toast(`${q.title}：${this.stepText(q)}`, 3000); this.checkItems(); }
+    else { this.g.ui.toast(`${q.title}：${this.stepText(q)}`, 3000); this.checkItems(); this.g.music?.sfx('bell', 0.8); }
     this.g.ui.updateQuestTracker();
     this.g.saveNow();
   }
@@ -166,7 +166,7 @@ export class Quests {
     if (r.items) for (const [id, n] of Object.entries(r.items)) S.addItem(id, n);
     let text = r.text ?? '';
     if (r.promote) { S.promote(); text += `\n\n【晉升】${S.route.name} · ${S.rankName}`; }
-    setTimeout(() => this.g.ui.dialog(`任務完成 · ${q.title}`, text, 'seal'), 400);
+    setTimeout(() => { this.g.ui.dialog(`任務完成 · ${q.title}`, text, 'seal'); this.g.music?.sfx('gong'); }, 400);
     this.refresh();
   }
 }

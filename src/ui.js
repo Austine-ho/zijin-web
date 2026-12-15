@@ -38,7 +38,7 @@ export class UI {
     $('btnSettings').addEventListener('click', () => this.panelOpen === 'settings' ? this.closePanel() : this.renderSettings());
     $('panelClose').addEventListener('click', () => this.closePanel());
     $('panel').addEventListener('pointerdown', (e) => { if (e.target.id === 'panel') this.closePanel(); });
-    $('tracker').addEventListener('click', () => this.toggleQuests());
+    $('tracker').addEventListener('click', () => { if (!this.g.guide?.go()) this.toggleQuests(); });
     this.initMapZoom();
     addEventListener('keydown', e => {
       if (e.repeat) return;
@@ -121,6 +121,13 @@ export class UI {
     btn.classList.remove('hidden');
     this.actCandidate = cand;
   }
+  /** 飄字（傷害數字等）：世界座標投影到螢幕 */
+  floatText(world, text, cls = '') {
+    const v = world.project(this.g.camera); if (v.z > 1) return;
+    const el = document.createElement('div'); el.className = 'floatText ' + cls; el.textContent = text;
+    el.style.left = (v.x * .5 + .5) * innerWidth + 'px'; el.style.top = (-v.y * .5 + .5) * innerHeight + 'px';
+    document.body.appendChild(el); setTimeout(() => el.remove(), 900);
+  }
   flashHurt() { const h = $('hurt'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); }
 
   // ── 對話／提示 ──
@@ -147,6 +154,7 @@ export class UI {
   // ── 行囊／任務面板 ──
   openPanel(title, html, kind) {
     $('panelTitle').textContent = title; $('panelBody').innerHTML = html; $('panel').dataset.kind = kind;
+    if (this.panelOpen !== kind) this.g.music?.sfx('page', 0.9);
     $('panel').classList.remove('hidden'); this.panelOpen = kind;
   }
   closePanel() { $('panel').classList.add('hidden'); this.panelOpen = null; }
@@ -176,14 +184,18 @@ export class UI {
     const opt = (v, t) => `<option value="${v}"${q === v ? ' selected' : ''}>${t}</option>`;
     this.openPanel('設定', `<div class="settings">
       <label><span>背景音樂</span><input type="checkbox" id="setMusic"${st.music ? ' checked' : ''}></label>
+      <label><span>音效</span><input type="checkbox" id="setSfx"${st.sfx ? ' checked' : ''}></label>
       <label><span>音量</span><input type="range" id="setVol" min="0" max="1" step="0.05" value="${st.volume}"></label>
       <label><span>畫面亮度</span><input type="range" id="setBright" min="0.8" max="1.8" step="0.05" value="${st.bright}"></label>
+      <label><span>全螢幕＋橫向</span><input type="checkbox" id="setFull"${document.fullscreenElement ? ' checked' : ''}></label>
       <label><span>畫質（重新載入）</span><select id="setQ">${opt('auto', '自動')}${opt('high', '高')}${opt('mid', '中（手機）')}${opt('low', '低（省電）')}</select></label>
-      <p class="note">橫拿手機遊玩視野最大。音樂：Pixabay 古風配樂。</p></div>`, 'settings');
+      <p class="note">iPhone：Safari 分享 →「加入主畫面」即可全螢幕遊玩。Android：選單 →「安裝應用程式」。音樂：Pixabay 古風配樂。</p></div>`, 'settings');
     const save = () => { this.g.saveSettings(); this.g.applySettings(); };
     $('setMusic').onchange = e => { st.music = e.target.checked; this.g.music.unlock(); save(); };
+    $('setSfx').onchange = e => { st.sfx = e.target.checked; save(); };
     $('setVol').oninput = e => { st.volume = +e.target.value; save(); };
     $('setBright').oninput = e => { st.bright = +e.target.value; save(); };
+    $('setFull').onchange = e => { st.fullscreen = e.target.checked; save(); this.g.fullscreen(e.target.checked); };
     $('setQ').onchange = e => { const v = e.target.value; if (v === 'auto') localStorage.removeItem('fq_quality'); else localStorage.setItem('fq_quality', v); this.g.saveNow(); location.reload(); };
   }
   toggleQuests() { if (this.panelOpen === 'quest') this.closePanel(); else this.renderQuests(); }

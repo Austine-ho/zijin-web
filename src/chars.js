@@ -37,7 +37,9 @@ let ready = null, B = null;   // B：處理好的基底（場景、動作、兩�
 const templates = {}, mats = {};
 
 export function loadChars() {
-  return ready ??= new GLTFLoader().loadAsync(ART + 'chars/mannequin.glb').then(prepare);
+  // 袍服貼圖也一起等：不然剛進場人物會是黑的
+  return ready ??= new GLTFLoader().loadAsync(ART + 'chars/mannequin.glb').then(prepare)
+    .then(async b => { await Promise.all(Object.keys(LOOKS).map(k => robeMaterial(k).userData.ready)); return b; });
 }
 export const charsLoaded = () => !!B;
 
@@ -281,7 +283,8 @@ const loader = new THREE.TextureLoader();
 function robeMaterial(lookKey) {
   const L = LOOKS[lookKey] ?? LOOKS.minister;
   if (mats[L.robe]) return mats[L.robe];
-  const t = loader.load(ART + `robe/${L.robe}.jpg`);
+  let done; const ready = new Promise(r => done = r);
+  const t = loader.load(ART + `robe/${L.robe}.jpg`, done, undefined, done);
   t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4;
   const m = new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 0.62, metalness: 0.04, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
@@ -293,6 +296,7 @@ function robeMaterial(lookKey) {
       .replace('#include <map_fragment>', '#ifdef USE_MAP\n  diffuseColor *= mix(vec4(1.0), texture2D(map, vMapUv), vTexMask);\n#endif');
   };
   m.customProgramCacheKey = () => 'zijin-robe';
+  m.userData.ready = ready;
   return (mats[L.robe] = m);
 }
 

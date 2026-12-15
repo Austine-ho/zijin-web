@@ -8,11 +8,24 @@ const TRACKS = {
   battle:   { src: 'audio/battle.mp3',   gain: 0.70 },   // -16.9 LUFS
 };
 const FADE = 2.2;
+// 音效（Pixabay 真人錄音，已裁短、單聲道、響度對齊；tools 見 README）
+const SFX = ['swing', 'hit', 'punch', 'hurt', 'pickup', 'page', 'gong', 'bell'];
 
 export class Music {
   constructor(settings) {
     this.settings = settings; this.ctx = null; this.master = null;
-    this.chans = {}; this.want = null; this.cur = null;
+    this.chans = {}; this.want = null; this.cur = null; this.buf = {};
+  }
+  /** 播音效：rate 會隨機微調，連打不會像機器 */
+  sfx(name, vol = 1) {
+    if (!this.ctx || !this.settings.sfx || !this.buf[name]) return;
+    const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    s.buffer = this.buf[name]; s.playbackRate.value = 0.94 + Math.random() * 0.12;
+    g.gain.value = vol * this.settings.volume * 1.4;
+    s.connect(g).connect(this.ctx.destination); s.start();
+  }
+  loadSfx() {
+    for (const n of SFX) fetch(`audio/sfx/${n}.mp3`).then(r => r.arrayBuffer()).then(a => this.ctx.decodeAudioData(a)).then(b => { this.buf[n] = b; }).catch(() => {});
   }
   /** 瀏覽器規定要有使用者手勢才能出聲：第一次點擊／按鍵時呼叫 */
   unlock() {
@@ -20,7 +33,7 @@ export class Music {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     this.ctx = new AC();
     this.master = this.ctx.createGain(); this.master.connect(this.ctx.destination);
-    this.applyVolume();
+    this.applyVolume(); this.loadSfx();
     if (this.want) { const w = this.want; this.want = null; this.play(w); }
   }
   applyVolume() {

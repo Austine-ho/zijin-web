@@ -70,10 +70,12 @@ export class Player {
     this.camDist = THREE.MathUtils.clamp(this.camDist + inp.consumeZoom(), 2.5, maxDist);
 
     const m = inp.move();
-    const speed = (m.run ? this.runSpeed : C.walk) * (m.mag ?? 0);
+    if (m.mag > 0.05) this.auto = null;   // 自己動搖桿就取消自動尋路
+    let speed = (m.run ? this.runSpeed : C.walk) * (m.mag ?? 0);
     const move = new THREE.Vector3(m.x, 0, m.z);
     if (m.mag > 0) move.normalize().applyAxisAngle(UP, this.camYaw).multiplyScalar(speed * dt);
-    if (m.mag > 0.05) this.yaw = Math.atan2(move.x, move.z);
+    else if (this.auto) speed = this.autoStep(move, dt);
+    if (move.lengthSq() > 1e-10 && (m.mag > 0.05 || this.auto)) this.yaw = Math.atan2(move.x, move.z);
     const wall = this.block(move);
     this.pos.add(move);
 
@@ -133,6 +135,28 @@ export class Player {
     }
   }
 
+  /** 自動走向目標（target() 每幀回傳目前位置，人物會移動也跟得上） */
+  startAuto(target) { this.auto = target; this.autoChk = 0; this.autoFrom = this.pos.clone(); this.detour = 0; this.detourT = 0; this.fails = 0; }
+  autoStep(move, dt) {
+    const tp = this.auto?.(); if (!tp) { this.auto = null; return 0; }
+    const dx = tp.x - this.pos.x, dz = tp.z - this.pos.z, d = Math.hypot(dx, dz);
+    if (d < 2.2) { this.auto = null; this.g.ui.toastQuick?.('到了'); return 0; }
+    // 被牆擋住時往側邊繞（左右交替、角度越來越大），繞一陣子再回到直線
+    const a = Math.atan2(dx, dz) + this.detour, sp = this.runSpeed;
+    move.set(Math.sin(a), 0, Math.cos(a)).multiplyScalar(sp * dt);
+    let dy = (this.yaw + Math.PI) - this.camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.camYaw += dy * Math.min(1, dt * 1.5);
+    if (this.detour && (this.detourT -= dt) <= 0) this.detour = 0;
+    if ((this.autoChk += dt) > 0.6) {
+      if (this.autoFrom.distanceTo(this.pos) < 0.8) {
+        if (++this.fails > 8) { this.auto = null; this.g.ui.toast('前方有阻擋，請手動繞過去'); return 0; }
+        const side = this.fails % 2 ? 1 : -1;
+        this.detour = side * Math.min(1.9, 0.9 + this.fails * 0.15); this.detourT = 1.2 + this.fails * 0.3;
+      } else if (!this.detour) this.fails = Math.max(0, this.fails - 1);
+      this.autoFrom.copy(this.pos); this.autoChk = 0;
+    }
+    return sp;
+  }
+
   /** 出招：播揮擊動作（依出招冷卻調整速度） */
   swing(cd) { this.rig?.once('Sword_Attack', THREE.MathUtils.clamp(1.5 / Math.max(cd * 1.6, 0.3), 1.4, 3)); }
 
@@ -164,5 +188,9 @@ export class Player {
     const d = hit ? Math.max(1.0, hit.distance - 0.3) : this.camDist;
     camera.position.copy(this.camTarget).addScaledVector(off, d);
     camera.lookAt(this.camTarget);
+    if (this.shake > 0) {   // 受擊／打中時的鏡頭震動
+      this.shake = Math.max(0, this.shake - dt);
+      const k = this.shake * 0.35; camera.position.x += (Math.random() - .5) * k; camera.position.y += (Math.random() - .5) * k;
+    }
   }
 }

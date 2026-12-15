@@ -21,6 +21,7 @@ import { Props } from './props.js';
 import { loadChars } from './chars.js';
 import { Music } from './audio.js';
 import { Guide } from './guide.js';
+import { Tutorial } from './tutorial.js';
 
 // 載入進度（貼圖）
 THREE.DefaultLoadingManager.onProgress = (_u, n, total) => window.__ui?.loading(Math.min(0.99, n / total), `宮門開啟中…… ${n}/${total}`);
@@ -33,6 +34,8 @@ const DEBUG = params.has('debug');
 // 畫質：?q=high|mid|low，否則桌機 high、手機 mid
 quality.level = ['high', 'mid', 'low'].includes(params.get('q')) ? params.get('q') : (localStorage.getItem('fq_quality') ?? (mobile ? 'mid' : 'high'));
 quality.normals = quality.level !== 'low'; quality.water = quality.level === 'high';
+// 手機畫質（mid／low）改讀 art/m/ 的半解析度貼圖（tools/mobile_tex.py 產生），下載量約為原本的十分之一
+if (quality.level !== 'high') THREE.DefaultLoadingManager.setURLModifier(u => u.replace(/(^|\/)art\/(tex|ph|robe)\/(.+\.jpg)$/, '$1art/m/$2/$3'));
 const renderer = new THREE.WebGLRenderer({ antialias: quality.level === 'low' && !mobile, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, quality.level === 'high' ? 1.5 : mobile ? 1.25 : 1.5));
 renderer.setSize(innerWidth, innerHeight);
@@ -53,7 +56,7 @@ const game = {
   mode: 'title', busy: false, pickups: [], colliders: [], zone: null, data: null, builder: null, director: null, inHazard: false,
 };
 // 使用者設定：音樂、音量、亮度（存在 localStorage，和存檔分開）
-const settings = Object.assign({ music: true, volume: 0.6, bright: mobile ? 1.15 : 1.0 }, JSON.parse(localStorage.getItem('zj_settings') || '{}'));
+const settings = Object.assign({ music: true, sfx: true, volume: 0.6, bright: mobile ? 1.15 : 1.0 }, JSON.parse(localStorage.getItem('zj_settings') || '{}'));
 game.settings = settings;
 game.saveSettings = () => localStorage.setItem('zj_settings', JSON.stringify(settings));
 game.applySettings = () => { renderer.toneMappingExposure = 0.92 * settings.bright; game.music.applyVolume(); };
@@ -68,6 +71,7 @@ game.player.root.visible = false;
 game.quests = new Quests(game);
 game.combat = new Combat(game);
 game.guide = new Guide(game);
+game.tutorial = new Tutorial(game, mobile);
 
 const FADE = {
   door: { color: '#000', text: '' },
@@ -137,7 +141,7 @@ game.travel = async (id, spawnId, type = 'door') => {
   } else {
     game.ui.hideMap();
     loadZone(id);
-    await game.propsReady;
+    await Promise.race([game.propsReady, new Promise(r => setTimeout(r, 1500))]);   // 家具盆景最多等 1.5 秒，其餘進場後陸續出現
     const sp = game.data.spawns[spawnId] ?? game.data.spawns.default;
     game.player.setLook(state.route.look);
     game.player.spawn(sp.pos, sp.yaw);
@@ -179,7 +183,7 @@ function findAction() {
   }
   for (const it of d.interacts) if (it.box.containsPoint(center)) return { label: it.label, run: () => it.run(game) };
   for (const pk of game.pickups) if (pk.sprite.position.distanceTo(center) < 1.8) return { label: '拾取：' + ITEMS[pk.item].name, run: () => {
-    state.addItem(pk.item, pk.n); state.setFlag('pick_' + pk.id);
+    state.addItem(pk.item, pk.n); state.setFlag('pick_' + pk.id); game.music.sfx('pickup');
     pk.sprite.removeFromParent(); pk.glow.removeFromParent(); game.pickups.splice(game.pickups.indexOf(pk), 1);
     game.ui.toast(`獲得【${ITEMS[pk.item].name}】${pk.n > 1 ? ' ×' + pk.n : ''}`); game.quests.checkItems(); game.saveNow();
   } };
@@ -228,6 +232,7 @@ renderer.setAnimationLoop(() => {
   game.director?.update(dt, pl.pos);
   game.combat.update(dt);
   game.guide.update(dt);
+  game.tutorial.update(dt);
   for (const wm of waters) { wm.material.uniforms.time.value += dt * 0.6; wm.material.uniforms.sunDirection.value.copy(game.sky.dir); }
   for (const tx of flowing) { tx.offset.x = (performance.now() * 0.00002) % 1; tx.offset.y = (performance.now() * 0.000035) % 1; }
   for (const pk of game.pickups) { pk.sprite.position.y = pk.y0 + 0.4 + Math.sin(performance.now() * 0.003) * 0.12; }
@@ -258,6 +263,7 @@ function applyDebugTime() {
   if (params.has('hour')) clock.set(Math.round(parseFloat(params.get('hour')) * 60), clock.day);
 }
 function start(loaded) {
+  if (mobile && settings.fullscreen !== false) game.fullscreen(true);
   game.ui.hideTitle();
   clock.day = state.data.day; clock.minute = state.data.minute; clock._sync();
   applyDebugTime();
@@ -276,6 +282,16 @@ camera.position.set(28, 9, 120); camera.lookAt(0, 14, 40);
 game.sky.update(clock.minute = 7.5 * 60, new THREE.Vector3(0, 0, 60), camera); clock._sync();
 
 window.__game = game;
+// PWA：離線快取（本機 ?debug 測試時不註冊，免得快取住舊程式）
+if ('serviceWorker' in navigator && !DEBUG && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
+/** 手機：進遊戲時切全螢幕並鎖橫向（Android Chrome 支援；iPhone 不支援就略過，改用「加入主畫面」） */
+game.fullscreen = async (on = true) => {
+  try {
+    if (on && !document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
+    if (!on && document.fullscreenElement) await document.exitFullscreen();
+    if (on) await screen.orientation?.lock?.('landscape');
+  } catch { /* 不支援就算了 */ }
+};
 game.applySettings();
 setTimeout(() => game.ui.loading(1), 15000);
 if (params.has('autostart')) { state.newGame(params.get('route') || 'eunuch'); start(false); }

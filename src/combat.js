@@ -53,7 +53,11 @@ export class Combat {
   attack() {
     if (this.cd > 0 || this.g.busy) return;
     const st = this.style, p = this.g.player;
-    this.cd = st.cd; this.swing = 0.22; p.swing(st.cd);
+    this.cd = st.cd; this.swing = 0.22; p.swing(st.cd); this.g.music.sfx('swing', 0.8);
+    // 自動鎖定：出招時轉向最近的刺客
+    let best = null, bd = st.range + 3.5;
+    for (const e of this.enemies) if (!e.dead) { const d = Math.hypot(e.root.position.x - p.pos.x, e.root.position.z - p.pos.z); if (d < bd && Math.abs(e.root.position.y - p.pos.y) < 2.2) { bd = d; best = e; } }
+    if (best) { p.yaw = Math.atan2(best.root.position.x - p.pos.x, best.root.position.z - p.pos.z); p.root.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw); }
     const fwd = new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw));
     this.slash.position.set(p.pos.x, p.pos.y + 0.9, p.pos.z);
     this.slash.rotation.z = p.yaw - Math.PI / 2; this.slash.scale.setScalar(st.range / 2.4);
@@ -65,7 +69,11 @@ export class Combat {
       const ang = Math.acos(Math.max(-1, Math.min(1, (d.x * fwd.x + d.z * fwd.z) / Math.max(dist, 1e-3))));
       if (ang > st.arc && dist > 1) continue;
       const bonus = p.grounded ? 1 : 1.5;   // 凌空出招傷害加成
-      e.hp -= st.dmg * bonus; e.hit = 0.25; hits++; e.rig.once('Hit_Chest', 1.6);
+      const dmg = Math.round(st.dmg * bonus);
+      e.hp -= dmg; e.hit = 0.25; hits++; e.rig.once('Hit_Chest', 1.6);
+      this.g.ui.floatText?.(e.root.position.clone().setY(e.root.position.y + 2), (bonus > 1 ? '凌空 ' : '') + dmg, bonus > 1 ? 'crit' : '');
+      p.shake = 0.12;
+      this.g.music.sfx(this.g.state.data.route === 'prince' ? 'hit' : 'punch');
       e.root.position.addScaledVector(d.setY(0).normalize(), 0.7);
       if (e.hp <= 0) this.kill(e);
     }
@@ -101,7 +109,7 @@ export class Combat {
         e.cd -= dt;
         if (dist < 1.6 && e.cd <= 0) {
           e.cd = 1.3; e.rig.once('Sword_Attack', 2.2);
-          this.hp -= 12; g.ui.flashHurt();
+          this.hp -= 12; g.ui.flashHurt(); p.shake = 0.25; g.ui.floatText?.(p.pos.clone().setY(p.pos.y + 2), '-12', 'hurt'); g.music.sfx('hurt'); g.music.sfx('swing', 0.5);
           if (this.hp <= 0) this.faint();
         }
       } else {

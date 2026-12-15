@@ -48,6 +48,19 @@ export class Guide {
     return null;
   }
 
+  /** 點任務欄：同區就自動走過去；在別區就直接前往該區（密室、殿內則先到所屬大區） */
+  go() {
+    const g = this.g, t = this.target ?? this.locate();
+    if (g.mode !== 'play' || g.busy || !t) return false;
+    if (t.pos) { g.player.startAuto(() => (this.target ?? this.locate())?.pos ?? null); g.ui.toastQuick('自動前往目標……（動一下搖桿可取消）'); return true; }
+    if (t.zone && t.zone !== g.zone.id) {
+      const z = (PARENT_ZONE[t.zone] && PARENT_ZONE[t.zone] !== g.zone.id) ? PARENT_ZONE[t.zone] : t.zone;
+      if (PARENT_ZONE[z]) return false;   // 目標在殿內而你已在大區：照提示走進去
+      g.ui.toast(`前往【${zoneName(z)}】`, 1600); g.travel(z, 'default', 'map'); return true;
+    }
+    return false;
+  }
+
   update(dt) {
     const g = this.g; this.t += dt;
     if (g.mode !== 'play') { this.marker.visible = false; return; }
