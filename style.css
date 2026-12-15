@@ -116,6 +116,11 @@ button.round:active img { transform: scale(.92); }
 .slot.usable::after { content: "可用"; position: absolute; top: 4px; left: 4px; font-size: 10px; background: #2e5d4f; color: #fff; border-radius: 4px; padding: 0 4px; }
 #bagInfo { margin-top: 10px; font: 14px/1.6 var(--serif); color: #4a3424; min-height: 2.6em; }
 .empty { font: 15px var(--serif); color: #6b5a40; text-align: center; }
+.settings label { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 2px; border-bottom: 1px dashed rgba(143,34,25,.35); font: 700 15px var(--serif); color: var(--red); }
+.settings input[type=range] { flex: 1; max-width: 60%; accent-color: #b3261e; }
+.settings input[type=checkbox] { width: 22px; height: 22px; accent-color: #b3261e; }
+.settings select { font: 14px var(--serif); padding: 4px; }
+.settings .note { font: 13px/1.6 var(--serif); color: var(--ink); margin: 10px 0 0; }
 .quests .q { border-bottom: 1px dashed rgba(143,34,25,.35); padding: 8px 2px; }
 .quests .q b { font: 800 15px var(--serif); color: var(--red); }
 .quests .q p { margin: 4px 0 0; font: 14px/1.6 var(--serif); }
@@ -150,8 +155,8 @@ button.round:active img { transform: scale(.92); }
 #mapHead { display: flex; justify-content: space-between; align-items: center; padding: max(10px, env(safe-area-inset-top)) 14px 6px; }
 #mapTitle { font: 800 20px var(--serif); color: var(--gold2); letter-spacing: 3px; text-shadow: 0 2px 6px #000; }
 #mapTime { font: 700 15px var(--serif); color: #f3e6c8; text-shadow: 0 2px 6px #000; }
-#mapStage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; perspective: 1200px; overflow: hidden; }
-#mapTilt { transform: rotateX(24deg); transform-style: preserve-3d; height: 100%; max-height: 100%; aspect-ratio: 100 / 150; max-width: 96vw; }
+#mapStage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; perspective: 1200px; overflow: hidden; position: relative; touch-action: none; }
+#mapTilt { --tilt: 24deg; transform: translate(var(--mx, 0px), var(--my, 0px)) scale(var(--ms, 1)) rotateX(var(--tilt)); transition: transform .08s linear; transform-style: preserve-3d; height: 100%; max-height: 100%; aspect-ratio: 100 / 150; max-width: 96vw; }
 #mapTilt svg { width: 100%; height: 100%; filter: drop-shadow(0 18px 22px rgba(0,0,0,.6)); border-radius: 6px; }
 .zone rect { fill: rgba(241,213,138,0); stroke: rgba(241,213,138,0); stroke-width: .5; transition: fill .15s, stroke .15s; }
 .zone.open { cursor: pointer; }
@@ -170,10 +175,30 @@ button.round:active img { transform: scale(.92); }
   #mapView { display: grid; grid-template-columns: 1fr 340px; grid-template-rows: auto 1fr auto; }
   #mapHead { grid-column: 1 / -1; }
   #mapStage { grid-column: 1; grid-row: 2; }
-  #mapTilt { transform: rotateX(14deg); }
+  #mapTilt { --tilt: 14deg; }
   #mapPeople { grid-column: 2; grid-row: 2; max-height: none; display: block; align-self: center; background: url(./art/ui/paper.jpg) center / 340px; color: var(--ink); border: 2px solid var(--gold); border-radius: 10px; margin-right: 14px; padding: 10px 12px; }
   #mapPeople b { color: var(--red); }
   #mapPeople .who { margin: 6px 0; }
   #mapPeople .who img { width: 40px; height: 40px; }
   #mapFoot { grid-column: 1 / -1; }
 }
+
+/* 沙盤縮放鈕 */
+#mapZoom { position: absolute; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 8px; z-index: 2; }
+#mapZoom button { width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--gold); background: rgba(60,14,10,.85); color: var(--gold2); font: 800 22px var(--serif); line-height: 1; }
+/* 手機橫拿：沙盤佔滿高度、人物動向收在右側窄欄 */
+@media (orientation: landscape) and (max-height: 600px) {
+  #mapView { display: grid; grid-template-columns: 1fr minmax(200px, 30vw); grid-template-rows: auto 1fr; }
+  #mapHead { grid-column: 1 / -1; padding: max(4px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 2px max(14px, env(safe-area-inset-left)); }
+  #mapTitle { font-size: 16px; } #mapTime { font-size: 13px; }
+  #mapStage { grid-column: 1; grid-row: 2; }
+  #mapTilt { --tilt: 0deg; height: 98%; }
+  #mapPeople { grid-column: 2; grid-row: 2; max-height: none; display: block; font-size: 12px; line-height: 1.45; margin: 0 max(8px, env(safe-area-inset-right)) 8px 0; padding: 6px 8px; background: rgba(20,8,6,.55); border: 1px solid var(--gold); border-radius: 8px; }
+  #mapPeople .who { margin: 4px 0; } #mapPeople .who img { width: 26px; height: 26px; }
+  #mapFoot { display: none; }
+}
+
+/* 任務指引 */
+#tracker em { display: block; font-style: normal; font-size: 12px; color: #ffe39a; margin-top: 2px; }
+.zone.target > rect { animation: zoneTarget 1.2s ease-in-out infinite; }
+@keyframes zoneTarget { 0%, 100% { fill: rgba(255,214,110,.08); stroke: rgba(255,226,140,.5); } 50% { fill: rgba(255,214,110,.38); stroke: rgba(255,240,180,1); } }

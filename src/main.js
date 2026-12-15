@@ -19,6 +19,8 @@ import { Grass } from './grass.js';
 import { Forest } from './forest.js';
 import { Props } from './props.js';
 import { loadChars } from './chars.js';
+import { Music } from './audio.js';
+import { Guide } from './guide.js';
 
 // 載入進度（貼圖）
 THREE.DefaultLoadingManager.onProgress = (_u, n, total) => window.__ui?.loading(Math.min(0.99, n / total), `宮門開啟中…… ${n}/${total}`);
@@ -50,6 +52,13 @@ const game = {
   scene, camera, renderer, clock, state,
   mode: 'title', busy: false, pickups: [], colliders: [], zone: null, data: null, builder: null, director: null, inHazard: false,
 };
+// 使用者設定：音樂、音量、亮度（存在 localStorage，和存檔分開）
+const settings = Object.assign({ music: true, volume: 0.6, bright: mobile ? 1.15 : 1.0 }, JSON.parse(localStorage.getItem('zj_settings') || '{}'));
+game.settings = settings;
+game.saveSettings = () => localStorage.setItem('zj_settings', JSON.stringify(settings));
+game.applySettings = () => { renderer.toneMappingExposure = 0.92 * settings.bright; game.music.applyVolume(); };
+game.music = new Music(settings);
+for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, () => game.music.unlock(), { passive: true });
 game.sky = new Sky(scene, renderer, mobile);
 game.post = new Post(renderer, scene, camera, quality.level);
 game.input = new Input(renderer.domElement);
@@ -58,6 +67,7 @@ game.player = new Player(game);
 game.player.root.visible = false;
 game.quests = new Quests(game);
 game.combat = new Combat(game);
+game.guide = new Guide(game);
 
 const FADE = {
   door: { color: '#000', text: '' },
@@ -199,6 +209,7 @@ renderer.setAnimationLoop(() => {
   clock.update(realDt);
   autosave += realDt; if (autosave > 30 && game.mode !== 'title') { autosave = 0; game.saveNow(); }
 
+  game.music.update(game);
   if (game.mode === 'map') { game.ui.updateMap(); return; }
   if (game.mode !== 'play') { renderer.render(scene, camera); return; }
 
@@ -216,6 +227,7 @@ renderer.setAnimationLoop(() => {
   }
   game.director?.update(dt, pl.pos);
   game.combat.update(dt);
+  game.guide.update(dt);
   for (const wm of waters) { wm.material.uniforms.time.value += dt * 0.6; wm.material.uniforms.sunDirection.value.copy(game.sky.dir); }
   for (const tx of flowing) { tx.offset.x = (performance.now() * 0.00002) % 1; tx.offset.y = (performance.now() * 0.000035) % 1; }
   for (const pk of game.pickups) { pk.sprite.position.y = pk.y0 + 0.4 + Math.sin(performance.now() * 0.003) * 0.12; }
@@ -264,6 +276,7 @@ camera.position.set(28, 9, 120); camera.lookAt(0, 14, 40);
 game.sky.update(clock.minute = 7.5 * 60, new THREE.Vector3(0, 0, 60), camera); clock._sync();
 
 window.__game = game;
+game.applySettings();
 setTimeout(() => game.ui.loading(1), 15000);
 if (params.has('autostart')) { state.newGame(params.get('route') || 'eunuch'); start(false); }
 export { ROUTES };

@@ -6,14 +6,14 @@ import { setLamps, ART, quality } from './materials.js';
 const SKIES = ['night', 'dawn', 'day', 'sunset'];
 // 關鍵影格（分鐘）：sky = [A, B, mix]、日光強度與顏色、半球光、環境反射、燈火、霧色
 const K = [
-  { m: 0,    a: 0, b: 0, sun: 0,   sunC: '#ffd9a8', hemi: .3,  hs: '#3b4a7c', hg: '#16110d', env: .35, lamp: 1, fog: '#1b2236' },
-  { m: 300,  a: 0, b: 1, sun: 0,   sunC: '#ffb070', hemi: .34, hs: '#46507e', hg: '#1c1510', env: .4,  lamp: 1, fog: '#2c2d45' },
+  { m: 0,    a: 0, b: 0, sun: 0,   sunC: '#ffd9a8', hemi: .75, hs: '#5a6ca8', hg: '#2a2018', env: .62, lamp: 1, fog: '#27314f' },
+  { m: 300,  a: 0, b: 1, sun: 0,   sunC: '#ffb070', hemi: .8,  hs: '#6a6fa0', hg: '#2c2218', env: .65, lamp: 1, fog: '#3a3a58' },
   { m: 370,  a: 1, b: 1, sun: 1.3, sunC: '#ffb27a', hemi: .75, hs: '#c9b7c4', hg: '#4c3a2c', env: .8,  lamp: .35, fog: '#c7a993' },
   { m: 480,  a: 2, b: 2, sun: 2.7, sunC: '#fff0d8', hemi: 1.0, hs: '#dfe9ff', hg: '#6b5a48', env: 1,   lamp: 0, fog: '#c9d8e6' },
   { m: 990,  a: 2, b: 2, sun: 2.6, sunC: '#ffe8c8', hemi: 1.0, hs: '#e8e0d8', hg: '#6b5444', env: 1,   lamp: 0, fog: '#cfd6dc' },
   { m: 1075, a: 3, b: 3, sun: 1.3, sunC: '#ff9a5a', hemi: .65, hs: '#d6a58e', hg: '#4c3428', env: .8,  lamp: .55, fog: '#b9a2a0' },
-  { m: 1170, a: 0, b: 0, sun: 0,   sunC: '#ff9358', hemi: .32, hs: '#4a4c7a', hg: '#1c1510', env: .38, lamp: 1, fog: '#1d2338' },
-  { m: 1440, a: 0, b: 0, sun: 0,   sunC: '#ffd9a8', hemi: .3,  hs: '#3b4a7c', hg: '#16110d', env: .35, lamp: 1, fog: '#1b2236' },
+  { m: 1170, a: 0, b: 0, sun: 0,   sunC: '#ff9358', hemi: .75, hs: '#5c64a0', hg: '#2a2018', env: .6,  lamp: 1, fog: '#29304e' },
+  { m: 1440, a: 0, b: 0, sun: 0,   sunC: '#ffd9a8', hemi: .75, hs: '#5a6ca8', hg: '#2a2018', env: .62, lamp: 1, fog: '#27314f' },
 ];
 const COLS = ['sunC', 'hs', 'hg', 'fog'], NUMS = ['sun', 'hemi', 'env', 'lamp'];
 const KC = K.map(k => Object.fromEntries(COLS.map(c => [c, new THREE.Color(k[c])])));
@@ -93,11 +93,13 @@ export class Sky {
     const env = this.envs[k.skyT > 0.5 ? k.skyB : k.skyA] ?? this.envs[2] ?? null;
     if (env && this.scene.environment !== env) this.scene.environment = env;
     if (this.mode === 'exterior') {
-      const lightDir = sunUp ? sunDir.clone() : sunDir.clone().negate().setZ(0.4).normalize();
+      // 月光固定從高處斜照；太陽剛升起時光線方向至少抬到 25°，不然整片廣場都在宮牆長影裡
+      const lightDir = sunUp ? sunDir.clone() : new THREE.Vector3(-0.35, 0.85, 0.4);
+      lightDir.y = Math.max(lightDir.y, 0.42); lightDir.normalize();
       this.sun.position.copy(focus).addScaledVector(lightDir, 150);
       this.sun.target.position.copy(focus);
       this.sun.color.copy(sunUp ? k.sunC : new THREE.Color('#a9bcff'));
-      this.sun.intensity = sunUp ? Math.max(k.sun, 0.05) : 0.55;
+      this.sun.intensity = sunUp ? Math.max(k.sun, 0.05) : 1.15;   // 月光：夜裡也要看得清路
       this.hemi.color.copy(k.hs); this.hemi.groundColor.copy(k.hg); this.hemi.intensity = k.hemi;
       this.scene.environmentIntensity = k.env;
       const u = this.domeMat.uniforms;

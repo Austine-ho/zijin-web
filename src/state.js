@@ -27,7 +27,7 @@ export const ROUTES = [
 
 function fresh(routeId = 'eunuch') {
   return {
-    v: 1, day: 1, minute: 5 * 60,
+    v: 1, day: 1, minute: 6 * 60 + 30,
     route: routeId, ranks: { eunuch: 0, maid: 0, prince: 0 },
     passages: [], items: {}, flags: [],
     scene: 'map', spawn: 'default',

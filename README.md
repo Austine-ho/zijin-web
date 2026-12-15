@@ -14,6 +14,8 @@ python3 -m http.server 8791
 瀏覽器開 <http://127.0.0.1:8791/>（不能雙擊 index.html，`file://` 會擋模組載入）。
 手機測試：同一個 Wi-Fi，server 改 `--bind 0.0.0.0`，手機開 `http://電腦區網IP:8791/`。
 
+線上版（手機直接開）：<https://austine-ho.github.io/zijin-web/>（GitHub Pages，`web/` 推到 Austine-ho/zijin-web 的 main 即更新）。
+
 除錯參數：`?debug`（fps／draw calls／座標）、`?hour=9.5`（開局時間，24 小時制）、`?speed=20`、`?autostart&route=maid`（跳過標題）。
 
 ## 內容
@@ -28,8 +30,13 @@ python3 -m http.server 8791
 | 戰鬥 | 亥～丑時室外出現夜行刺客；F／出招鈕，三路線兵器不同，凌空出招 1.5 倍；氣血歸零昏厥、掉一半銀兩 |
 | 道具 | 12 種（腰牌、金創藥、老山參、食盒、檀香…），場景中可拾取，行囊可使用 |
 | 人物 | Quaternius Mannequin 骨架動畫（CC0）穿上 Gemini 袍服貼圖：走／跑速度對應步伐，出招播揮擊，寶座坐姿、朝會跪姿、灑掃、操練；刺客會埋伏、追擊、揮刀、受擊、倒地。67 位：乾隆、和珅、阿桂、郎世寧、令妃、崇慶皇太后、總管太監、御廚、御醫、欽天監監正、辛者庫嬤嬤＋侍衛宮女太監官員，依十二時辰作息 |
-| 十二時辰 | 4 張 HDRI 天空依時辰交叉淡入、燈火窗光；打坐快進 |
+| 十二時辰 | 4 張 HDRI 天空依時辰交叉淡入、燈火窗光；打坐快進；夜裡有月光（手機上也看得清路），新遊戲從卯時末天剛亮開始 |
+| 配樂 | 5 首 Pixabay 真人古風配樂：標題沙盤／白晝／室內／夜晚／戰鬥，依情境交叉淡入，響度已對齊 |
+| 任務指引 | 目標頭上浮任務圖示＋追蹤欄顯示「相距 N 步」；目標在別區時寫「目標在【某區】」，沙盤上該區閃爍；人物不在宮中時提示換時辰 |
+| 設定 | 右上「設定」：背景音樂開關、音量、畫面亮度、畫質（自動／高／中／低） |
 | 輕功 | 二段躍、飛簷走壁、翻簷、御風滑翔（御花園堆秀山是輕功試煉） |
+
+沙盤：雙指縮放、拖曳平移（桌機滾輪），右下＋－鈕；手機橫拿時人物動向收在右側。
 
 操作：WASD 移動、Shift 跑、Space 躍（空中再按＝二段躍、貼牆按住＝飛簷走壁、下落按住＝御風）、F 出招、E 互動、B 行囊、J 任務、T 打坐、M 沙盤、拖曳轉視角。
 手機：左半邊搖桿、右半邊轉視角、右下燕子＝躍、雙劍＝出招。
@@ -49,11 +56,14 @@ python3 -m http.server 8791
 web/
 ├── index.html / style.css      介面全部用 art/ui 貼圖（卷軸框、紙、紅緞、圖示）
 ├── art/                        tex（40 張材質）、robe（16 種衣料）、portrait（17 張立繪）、ui、sky、chars（人物骨架與動作 GLB）
+├── audio/                      背景音樂 mp3（Pixabay，見 CREDITS.md）
 ├── tools/chars.py              Quaternius UAL glTF → art/chars/mannequin.glb（只留用到的動作）
 ├── tools/art.py                Gemini 交件 → art/（去白底、切圖示格、壓縮）
 ├── tools/hdr2jpg.py            Poly Haven HDR → 天空 JPG
 └── src/
-    ├── main.js      渲染、travel()、互動（傳送 > 機關 > 拾取 > 人物）、迴圈
+    ├── main.js      渲染、travel()、互動（傳送 > 機關 > 拾取 > 人物）、迴圈、使用者設定
+    ├── audio.js     背景音樂（WebAudio 增益對齊響度、依情境交叉淡入；第一次點擊才解鎖聲音）
+    ├── guide.js     任務指引（目標標記、距離、目標所在區）
     ├── quests.js    任務資料與引擎（talk / interact / reach / defeat / item）
     ├── combat.js    氣血、出招、夜行刺客
     ├── items.js     道具

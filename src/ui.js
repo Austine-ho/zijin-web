@@ -35,9 +35,11 @@ export class UI {
     $('btnMeditate').addEventListener('click', () => game.meditate());
     $('btnBag').addEventListener('click', () => this.toggleBag());
     $('btnQuest').addEventListener('click', () => this.toggleQuests());
+    $('btnSettings').addEventListener('click', () => this.panelOpen === 'settings' ? this.closePanel() : this.renderSettings());
     $('panelClose').addEventListener('click', () => this.closePanel());
     $('panel').addEventListener('pointerdown', (e) => { if (e.target.id === 'panel') this.closePanel(); });
     $('tracker').addEventListener('click', () => this.toggleQuests());
+    this.initMapZoom();
     addEventListener('keydown', e => {
       if (e.repeat) return;
       if (e.code === 'KeyM' && game.mode === 'play') game.travel('map', null, 'map');
@@ -169,6 +171,21 @@ export class UI {
       $('bagInfo').textContent = `【${it.name}】${it.desc}${it.use ? '（再點一次使用）' : ''}`;
     });
   }
+  renderSettings() {
+    const st = this.g.settings, q = localStorage.getItem('fq_quality') ?? 'auto';
+    const opt = (v, t) => `<option value="${v}"${q === v ? ' selected' : ''}>${t}</option>`;
+    this.openPanel('設定', `<div class="settings">
+      <label><span>背景音樂</span><input type="checkbox" id="setMusic"${st.music ? ' checked' : ''}></label>
+      <label><span>音量</span><input type="range" id="setVol" min="0" max="1" step="0.05" value="${st.volume}"></label>
+      <label><span>畫面亮度</span><input type="range" id="setBright" min="0.8" max="1.8" step="0.05" value="${st.bright}"></label>
+      <label><span>畫質（重新載入）</span><select id="setQ">${opt('auto', '自動')}${opt('high', '高')}${opt('mid', '中（手機）')}${opt('low', '低（省電）')}</select></label>
+      <p class="note">橫拿手機遊玩視野最大。音樂：Pixabay 古風配樂。</p></div>`, 'settings');
+    const save = () => { this.g.saveSettings(); this.g.applySettings(); };
+    $('setMusic').onchange = e => { st.music = e.target.checked; this.g.music.unlock(); save(); };
+    $('setVol').oninput = e => { st.volume = +e.target.value; save(); };
+    $('setBright').oninput = e => { st.bright = +e.target.value; save(); };
+    $('setQ').onchange = e => { const v = e.target.value; if (v === 'auto') localStorage.removeItem('fq_quality'); else localStorage.setItem('fq_quality', v); this.g.saveNow(); location.reload(); };
+  }
   toggleQuests() { if (this.panelOpen === 'quest') this.closePanel(); else this.renderQuests(); }
   renderQuests() {
     const Q = this.g.quests, d = this.g.state.data.quests ?? {};
@@ -177,21 +194,24 @@ export class UI {
       ${done.length ? `<h4>已完成</h4>${done.map(q => `<div class="q done"><b>${q.title}</b></div>`).join('')}` : ''}</div>`;
     this.openPanel(`任務 · ${this.g.state.route.name} ${this.g.state.rankName}`, html, 'quest');
   }
+  setGuideHint(h) { this.guideHint = h; this.updateQuestTracker(); }
   updateQuestTracker() {
     const Q = this.g.quests; if (!Q) return;
     const act = Q.active();
     const main = act.find(q => q.route) ?? act[0];
-    $('tracker').innerHTML = main ? `<img src="${ART}ui/hud/quest.webp" alt=""><div><b>${main.title}</b><span>${Q.stepText(main)}</span></div>` : '';
+    const hint = this.guideHint ? `<em>${this.guideHint}</em>` : '';
+    $('tracker').innerHTML = main ? `<img src="${ART}ui/hud/quest.webp" alt=""><div><b>${main.title}</b><span>${Q.stepText(main)}</span>${hint}</div>` : '';
     $('tracker').classList.toggle('empty', !main);
   }
 
   // ── 第一層：全景沙盤（Gemini 繪製的紫禁城鳥瞰圖，疊上可點的區域） ──
   showMap() {
-    $('mapView').classList.remove('hidden');
+    $('mapView').classList.remove('hidden'); this.resetMapZoom?.();
     const zones = MAP_ZONES.map(z => {
       const open = !!ZONES[z.id];
       const [x0, y0, w0, h0] = z.rects[0];
-      return `<g class="zone ${open ? 'open' : 'locked'}" data-id="${z.id}">
+      const tgt = this.g.guide?.mapZone === z.id ? ' target' : '';
+      return `<g class="zone ${open ? 'open' : 'locked'}${tgt}" data-id="${z.id}">
         ${z.rects.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1"/>`).join('')}
         <g class="tag" transform="translate(${x0 + w0 / 2} ${y0 + Math.min(h0 / 2, 6)})">
           <rect x="${-z.name.length * 1.35 - 1.2}" y="-2.2" width="${z.name.length * 2.7 + 2.4}" height="4.2" rx="0.8"/>
@@ -208,6 +228,34 @@ export class UI {
     this.updateMap(true);
   }
   hideMap() { $('mapView').classList.add('hidden'); }
+  /** 沙盤：雙指縮放、拖曳平移、滾輪、＋－鈕；拖曳過就不算點選區域 */
+  initMapZoom() {
+    const stage = $('mapStage'), tilt = $('mapTilt'), pts = new Map();
+    let s = 1, x = 0, y = 0, moved = 0, pinch = 0;
+    const apply = () => {
+      s = Math.min(4, Math.max(1, s));
+      const w = tilt.offsetWidth * (s - 1) / 2 + 40, h = tilt.offsetHeight * (s - 1) / 2 + 40;
+      if (s === 1) x = y = 0; else { x = Math.max(-w, Math.min(w, x)); y = Math.max(-h, Math.min(h, y)); }
+      tilt.style.setProperty('--ms', s); tilt.style.setProperty('--mx', x + 'px'); tilt.style.setProperty('--my', y + 'px');
+    };
+    this.resetMapZoom = () => { s = 1; apply(); };
+    const zoomBy = (f) => { s *= f; x *= f; y *= f; apply(); };
+    $('mapIn').onclick = (e) => { e.stopPropagation(); zoomBy(1.5); };
+    $('mapOut').onclick = (e) => { e.stopPropagation(); zoomBy(1 / 1.5); };
+    stage.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
+    const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    stage.addEventListener('pointerdown', (e) => { if (e.target.closest('#mapZoom')) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; if (pts.size === 2) pinch = dist(); });
+    stage.addEventListener('pointermove', (e) => {
+      const p = pts.get(e.pointerId); if (!p) return;
+      const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+      if (pts.size === 2) { const d = dist(); if (pinch) zoomBy(d / pinch); pinch = d; moved += 10; }
+      else if (s > 1) { x += dx; y += dy; moved += Math.abs(dx) + Math.abs(dy); apply(); }
+      else moved += Math.abs(dx) + Math.abs(dy);
+    });
+    const up = (e) => { pts.delete(e.pointerId); pinch = 0; };
+    stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+    stage.addEventListener('click', (e) => { if (moved > 8) { e.stopPropagation(); e.preventDefault(); } }, true);
+  }
   updateMap(force = false) {
     const c = this.g.clock;
     const key = c.sc + '/' + c.day;

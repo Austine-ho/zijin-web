@@ -51,7 +51,7 @@ export default {
     b.box([20, 6.5, -20.6], [1.6, 1, 1.6], 'marble');
     b.add(new THREE.CylinderGeometry(0.85, 0.85, 0.12, 20), 'marble', [20, 7.35, -20.6], [40, 0, 0], true);
     b.add(new THREE.CylinderGeometry(0.03, 0.03, 1.4, 6), 'bronze', [20, 7.35, -20.6], [40, 0, 0]);
-    interacts.push({ box: b.zone([20, 7, -20.6], [4, 3, 4]), label: '查看日晷', run: (game) => {
+    interacts.push({ id: 'sundial', box: b.zone([20, 7, -20.6], [4, 3, 4]), label: '查看日晷', run: (game) => {
       game.quests.emit('interact', 'sundial');
       const m = game.clock.minute;
       game.ui.dialog('日晷', game.clock.minute >= 360 && game.clock.minute < 1080
@@ -83,7 +83,7 @@ export default {
     portals.push({ box: b.zone([60, 1.5, -112.5], [6, 3, 3]), type: 'door', label: '出後左門（往乾清門廣場）', target: '04_Zone_Qianqingmen', spawn: 'south' });
     spawns.from_north = { pos: V(60, 0, -109), yaw: 0 };
     // 太和殿廣場三座石燈（掌燈差事）
-    [['lamp_a', 12, 20], ['lamp_b', -12, 50], ['lamp_c', 12, 80]].forEach(([id, x, z]) => interacts.push({ box: b.zone([x, 1.5, z], [3.4, 3, 3.4]),
+    [['lamp_a', 12, 20], ['lamp_b', -12, 50], ['lamp_c', 12, 80]].forEach(([id, x, z]) => interacts.push({ id, box: b.zone([x, 1.5, z], [3.4, 3, 3.4]),
       label: () => game.state.hasFlag(id) ? '石燈（已點亮）' : '點亮石燈',
       run: (g) => {
         if (g.state.hasFlag(id)) { g.ui.toast('這盞燈已經點亮了'); return; }
