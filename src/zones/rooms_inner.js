@@ -30,7 +30,7 @@ export const RoomYangxin = {
     K.A('door', 0, 0, hd - 1.5, Math.PI, 'door', true);
     K.A('throne', 0, y, -6.9, 0, 'front'); K.A('desk', -9, 0, -4.3, Math.PI, 'w');
     K.A('attend_l', -2.6, 0, -3.8, 0.3, 'front'); K.A('attend_r', 2.6, 0, -3.8, -0.3, 'front');
-    K.A('bed', 10, 0.8, -6, 0, 'e'); K.A('kneel', 0, 0, -1.5, Math.PI, 'mid');
+    K.A('bed', 10, 0.8, -6, 0, 'e'); K.A('soup', 8.2, 0, -4.6, 2.23, 'e'); K.A('kneel', 0, 0, -1.5, Math.PI, 'mid');
     return K.out;
   },
 };

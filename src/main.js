@@ -22,6 +22,7 @@ import { loadChars } from './chars.js';
 import { Music } from './audio.js';
 import { Guide } from './guide.js';
 import { Tutorial } from './tutorial.js';
+import { Case } from './case.js';
 
 // 載入進度（貼圖）
 THREE.DefaultLoadingManager.onProgress = (_u, n, total) => window.__ui?.loading(Math.min(0.99, n / total), `宮門開啟中…… ${n}/${total}`);
@@ -72,6 +73,9 @@ game.quests = new Quests(game);
 game.combat = new Combat(game);
 game.guide = new Guide(game);
 game.tutorial = new Tutorial(game, mobile);
+game.case = new Case(game);
+game.quests.active = () => [];   // 舊的跑腿任務停用，主線改為「子時刺駕」
+clock.rate = 0.8;                // 一輪（卯時→子時）約 21 分鐘
 
 const FADE = {
   door: { color: '#000', text: '' },
@@ -143,7 +147,7 @@ game.travel = async (id, spawnId, type = 'door') => {
     loadZone(id);
     await Promise.race([game.propsReady, new Promise(r => setTimeout(r, 1500))]);   // 家具盆景最多等 1.5 秒，其餘進場後陸續出現
     const sp = game.data.spawns[spawnId] ?? game.data.spawns.default;
-    game.player.setLook(state.route.look);
+    game.player.setLook(game.case.look);
     game.player.spawn(sp.pos, sp.yaw);
     game.player.root.visible = true;
     game.mode = 'play';
@@ -181,6 +185,9 @@ function findAction() {
       game.travel(po.target, po.spawn, po.type);
     } };
   }
+  const cs = game.case.findAction(center); if (cs) return cs;
+  const a0 = game.director.nearest(p);
+  if (a0 && game.case.wantsTalk(a0)) return talkAction(a0);   // 有線索的人物優先於旁邊的機關
   for (const it of d.interacts) if (it.box.containsPoint(center)) return { label: it.label, run: () => it.run(game) };
   for (const pk of game.pickups) if (pk.sprite.position.distanceTo(center) < 1.8) return { label: '拾取：' + ITEMS[pk.item].name, run: () => {
     state.addItem(pk.item, pk.n); state.setFlag('pick_' + pk.id); game.music.sfx('pickup');
@@ -188,11 +195,15 @@ function findAction() {
     game.ui.toast(`獲得【${ITEMS[pk.item].name}】${pk.n > 1 ? ' ×' + pk.n : ''}`); game.quests.checkItems(); game.saveNow();
   } };
   const a = game.director.nearest(p);
-  if (a) return { label: '交談：' + (a.def.title ?? a.def.name), run: () => {
-    const t = game.director.talk(a), q = game.quests.onTalk(a.def.id);
-    game.ui.dialog(t.name, q ? q.text : t.text, a.def.look);
-  } };
+  if (a) return talkAction(a);
   return null;
+}
+function talkAction(a) {
+  return { label: (game.case.wantsTalk(a) === 'accuse' ? '揭發：' : '交談：') + (a.def.title ?? a.def.name), run: () => {
+    const t = game.director.talk(a), c = game.case.onTalk(a);
+    if (c?.handled) return;
+    game.ui.dialog(t.name, c?.text ?? t.text, a.def.look);
+  } };
 }
 
 function checkHazards() {
@@ -233,6 +244,7 @@ renderer.setAnimationLoop(() => {
   game.combat.update(dt);
   game.guide.update(dt);
   game.tutorial.update(dt);
+  game.case.update(dt);
   for (const wm of waters) { wm.material.uniforms.time.value += dt * 0.6; wm.material.uniforms.sunDirection.value.copy(game.sky.dir); }
   for (const tx of flowing) { tx.offset.x = (performance.now() * 0.00002) % 1; tx.offset.y = (performance.now() * 0.000035) % 1; }
   for (const pk of game.pickups) { pk.sprite.position.y = pk.y0 + 0.4 + Math.sin(performance.now() * 0.003) * 0.12; }
@@ -268,7 +280,8 @@ function start(loaded) {
   clock.day = state.data.day; clock.minute = state.data.minute; clock._sync();
   applyDebugTime();
   game.quests.refresh(true);
-  const z = loaded ? state.data.scene : 'map';
+  if (!loaded || !state.data.case?.started) { game.case.newGame(); return; }
+  const z = state.data.scene;
   game.travel(ZONES[z] ? z : 'map', state.data.spawn, 'map');
 }
 game.ui.showTitle(state.hasSave(),
@@ -294,5 +307,5 @@ game.fullscreen = async (on = true) => {
 };
 game.applySettings();
 setTimeout(() => game.ui.loading(1), 15000);
-if (params.has('autostart')) { state.newGame(params.get('route') || 'eunuch'); start(false); }
+if (params.has('autostart')) { state.newGame(params.get('route') || 'eunuch'); if (params.has('nocine')) game.case.cinematic = async () => {}; start(false); }
 export { ROUTES };

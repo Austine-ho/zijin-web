@@ -27,6 +27,7 @@ export class Guide {
   /** 找出主線目前步驟的目標：{ pos（同場景時）, zone（目標場景） } */
   locate() {
     const g = this.g, Q = g.quests; if (!Q || !g.zone) return null;
+    if (g.case) return g.case.locate();
     const act = Q.active(), q = act.find(q => q.route) ?? act[0]; if (!q) return null;
     const s = Q.step(q); if (!s) return null;
     const here = g.zone.id;
@@ -53,6 +54,7 @@ export class Guide {
     const g = this.g, t = this.target ?? this.locate();
     if (g.mode !== 'play' || g.busy || !t) return false;
     if (t.pos) { g.player.startAuto(() => (this.target ?? this.locate())?.pos ?? null); g.ui.toastQuick('自動前往目標……（動一下搖桿可取消）'); return true; }
+    if (t.wait && t.zone === g.zone.id) return false;
     if (t.zone && t.zone !== g.zone.id) {
       const z = (PARENT_ZONE[t.zone] && PARENT_ZONE[t.zone] !== g.zone.id) ? PARENT_ZONE[t.zone] : t.zone;
       if (PARENT_ZONE[z]) return false;   // 目標在殿內而你已在大區：照提示走進去
@@ -69,6 +71,7 @@ export class Guide {
       const t = this.locate(); this.target = t;
       let hint = '';
       if (t?.pos) hint = `相距 ${Math.round(t.pos.distanceTo(g.player.pos))} 步`;
+      else if (t?.wait) hint = `${t.wait}時才有動靜（打坐可快進）${t.zone !== g.zone.id ? '·在【' + zoneName(t.zone) + '】' : ''}`;
       else if (t?.away) hint = '此人此刻不在宮中，換個時辰再來';
       else if (t?.zone && t.zone !== g.zone.id) {
         const z = t.zone, parent = PARENT_ZONE[z];

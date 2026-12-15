@@ -40,6 +40,7 @@ export default {
     K.A('gate_s', 0, 0, 39, Math.PI, 's', true);
     K.A('laborer_wash', 26, 0, 1.4, Math.PI, 'xz'); K.A('laborer2', 34, 0, 1.4, Math.PI, 'xz');
     K.A('cold_yard', -18, 0, c.main.door.z + 2, 0, 'cy');
+    K.A('meet_cpa', -21, 0, c.main.door.z + 6, 1.06, 'cy'); K.A('meet_cpb', -19.4, 0, c.main.door.z + 6.9, -2.08, 'cy');   // 案件：冷宮密會
     K.A('pat_a', 14, 0, 22, 0, 'c');
     K.pickup('cold_key', 'bronze_key', -32, 0.5, -30);
     return K.out;

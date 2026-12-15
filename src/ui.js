@@ -66,7 +66,8 @@ export class UI {
     $('title').classList.remove('hidden');
     $('btnContinue').classList.toggle('hidden', !hasSave);
     $('btnContinue').onclick = onContinue;
-    $('btnNew').onclick = () => {
+    $('btnNew').onclick = () => onNew('eunuch');
+    const routePick = () => {   // 舊版三路線選擇（第一案固定小太監，保留備用）
       $('titleBtns').classList.add('hidden');
       const box = $('routePick'); box.classList.remove('hidden');
       box.innerHTML = ROUTES.map(r => `
@@ -108,7 +109,7 @@ export class UI {
     const sc = scName(c.sc);
     if (this._sc !== sc) { $('scName').textContent = sc; this._sc = sc; }
     const k = keName(c.minute); if (this._k !== k) { $('keName').textContent = k; this._k = k; }
-    const d = `第 ${c.day} 日`; if (this._d !== d) { $('dayName').textContent = d; this._d = d; }
+    if (!this.g.case?.d.started) { const d = `第 ${c.day} 日`; if (this._d !== d) { $('dayName').textContent = d; this._d = d; } }
     const r = `【${s.route.name}】${s.rankName}`; if (this._r !== r) { $('rankName').textContent = r; this._r = r; }
     $('qiBar').firstElementChild.style.width = this.g.player.qi.toFixed(0) + '%';
     const cb = this.g.combat; if (cb) $('hpBar').firstElementChild.style.width = (cb.hp / cb.maxHp * 100).toFixed(0) + '%';
@@ -198,7 +199,7 @@ export class UI {
     $('setFull').onchange = e => { st.fullscreen = e.target.checked; save(); this.g.fullscreen(e.target.checked); };
     $('setQ').onchange = e => { const v = e.target.value; if (v === 'auto') localStorage.removeItem('fq_quality'); else localStorage.setItem('fq_quality', v); this.g.saveNow(); location.reload(); };
   }
-  toggleQuests() { if (this.panelOpen === 'quest') this.closePanel(); else this.renderQuests(); }
+  toggleQuests() { if (this.panelOpen === 'case') this.closePanel(); else this.g.case.renderNotebook(); }
   renderQuests() {
     const Q = this.g.quests, d = this.g.state.data.quests ?? {};
     const act = Q.active(), done = QUESTS.filter(q => d[q.id]?.done);
@@ -208,6 +209,7 @@ export class UI {
   }
   setGuideHint(h) { this.guideHint = h; this.updateQuestTracker(); }
   updateQuestTracker() {
+    if (this.g.case) { $('tracker').innerHTML = `<img src="${ART}ui/hud/quest.webp" alt="">` + this.g.case.trackerHtml(this.guideHint); $('tracker').classList.remove('empty'); return; }
     const Q = this.g.quests; if (!Q) return;
     const act = Q.active();
     const main = act.find(q => q.route) ?? act[0];

@@ -30,7 +30,8 @@ export default {
     K.chain('s', 'g', 'y', 'm');
     K.A('gate_s', 0, 0, 39, Math.PI, 's', true);
     K.A('physician_desk', -4, 0, -6.8, Math.PI, 'm'); K.A('physician2', 4, 0, -6.8, Math.PI, 'm');
-    K.A('herb_a', -20, 0, 9, 0, 'y'); K.A('herb_b', 20, 0, 9, 0, 'y');
+    K.A('herb_a', -20, 0, 9, 0, 'y');
+    K.A('meet_tya', 14, 0, 14, 0.93, 'y'); K.A('meet_tyb', 15.6, 0, 15.2, -2.21, 'y'); K.A('consult', -4, 0, -4.9, Math.PI, 'm');   // 案件：密談位置 K.A('herb_b', 20, 0, 9, 0, 'y');
     K.pickup('ty_med', 'medicine', 12, 0.5, -6);
     return K.out;
   },
