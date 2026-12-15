@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a0f0c">
+<title>紫禁長歌：宮闕密錄</title>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "ez-tree": "./vendor/ez-tree/ez-tree.es.js"
+} }
+</script>
+</head>
+<body>
+<!-- 遊戲中 HUD -->
+<div id="hud" class="hidden">
+  <div id="clockBox">
+    <div id="scName">午時</div>
+    <div id="keName">正二刻</div>
+    <div id="dayName">第 1 日</div>
+  </div>
+  <div id="whoBox">
+    <img id="whoPortrait" alt="">
+    <div>
+      <div id="rankName"></div>
+      <div class="bar" id="hpBar" title="氣血"><i></i></div>
+      <div class="bar" id="qiBar" title="真氣"><i></i></div>
+    </div>
+  </div>
+</div>
+<div id="tracker" class="hidden"></div>
+<div id="zoneName" class="hidden"></div>
+<div id="topBtns" class="hidden">
+  <button id="btnQuest" class="icon" title="任務 (J)"><img src="./art/ui/hud/quest.webp" alt=""><span>任務</span></button>
+  <button id="btnBag" class="icon" title="行囊 (B)"><img src="./art/ui/hud/bag.webp" alt=""><span>行囊</span></button>
+  <button id="btnMeditate" class="icon" title="打坐 (T)"><img src="./art/ui/hud/meditate.webp" alt=""><span>打坐</span></button>
+  <button id="btnMap" class="icon" title="沙盤 (M)"><img src="./art/ui/hud/map.webp" alt=""><span>沙盤</span></button>
+</div>
+<div id="stats"></div>
+<div id="hurt"></div>
+<div id="stick"><div id="knob"></div></div>
+<button id="btnAct" class="hidden"><img src="./art/ui/hud/act.webp" alt=""><span id="actLabel"></span></button>
+<button id="btnAttack" class="round hidden" title="出招 (F)"><img src="./art/ui/hud/attack.webp" alt=""></button>
+<button id="btnJump" class="round hidden" title="躍 (Space)"><img src="./art/ui/hud/jump.webp" alt=""></button>
+<div id="dialog" class="hidden">
+  <img id="dlgPortrait" alt="">
+  <div id="dlgBody"><div id="dlgName"></div><div id="dlgText"></div><div id="dlgHint">點一下繼續</div></div>
+</div>
+<div id="panel" class="hidden"><div id="panelInner"><div id="panelHead"><b id="panelTitle"></b><button id="panelClose">✕</button></div><div id="panelBody"></div></div></div>
+<div id="toast"></div>
+<div id="meditate" class="hidden"><img src="./art/ui/hud/meditate.webp" alt=""><div>打坐調息……</div></div>
+<div id="help" class="hidden"></div>
+
+<!-- 第一層：紫禁城全景沙盤 -->
+<div id="mapView" class="hidden">
+  <div id="mapHead">
+    <div id="mapTitle">紫禁城全景沙盤</div>
+    <div id="mapTime"></div>
+  </div>
+  <div id="mapStage"><div id="mapTilt"></div></div>
+  <div id="mapPeople"></div>
+  <div id="mapFoot">點選區域進入 · 人物頭像為此刻所在</div>
+</div>
+
+<!-- 標題 / 選身分 -->
+<div id="title">
+  <div id="titleInner">
+    <h1>紫禁長歌<span>宮闕密錄</span></h1>
+    <p class="sub">乾隆盛世 · 紫禁城十二時辰</p>
+    <div id="titleBtns">
+      <button id="btnContinue" class="hidden">繼續遊戲</button>
+      <button id="btnNew">新的人生</button>
+    </div>
+    <div id="routePick" class="hidden"></div>
+  </div>
+</div>
+<div id="loading"><div id="loadBar"><i></i></div><div id="loadText">宮門開啟中……</div></div>
+
+<div id="fade"><div id="fadeText"></div></div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
