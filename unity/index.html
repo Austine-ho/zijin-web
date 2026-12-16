@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1a0c08">
+<title>紫禁長歌</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1a0c08; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #unity-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; background: #1a0c08; }
+  #load { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #f3dfb0;
+          font-family: "Songti TC", "Noto Serif TC", serif; background: radial-gradient(#3a140c, #120705); z-index: 2; }
+  #load h1 { font-size: min(12vw, 84px); letter-spacing: .2em; margin: 0 0 .2em; text-shadow: 0 3px 0 #5a120a; }
+  #load p { margin: .3em 0; font-size: 16px; opacity: .85; }
+  #bar { width: min(70vw, 420px); height: 8px; background: rgba(255,255,255,.15); border-radius: 4px; overflow: hidden; margin-top: 18px; }
+  #fill { width: 0; height: 100%; background: #d8a650; transition: width .2s; }
+  #tap { display: none; margin-top: 22px; padding: 14px 36px; font-size: 22px; color: #ffe7b0; background: #7a1a10; border: 2px solid #d8a650; border-radius: 8px; font-family: inherit; }
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div id="load">
+  <h1>紫禁長歌</h1>
+  <p>宮闕密錄 · 十二時辰輪迴推理</p>
+  <div id="bar"><div id="fill"></div></div>
+  <p id="msg">載入中……（第一次約 70 MB，之後會快取）</p>
+  <button id="tap">點一下開始</button>
+</div>
+<script src="Build/BuildWeb.loader.js"></script>
+<script>
+  const canvas = document.querySelector("#unity-canvas");
+  const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+  const config = {
+    dataUrl: "Build/BuildWeb.data.unityweb",
+    frameworkUrl: "Build/BuildWeb.framework.js.unityweb",
+    codeUrl: "Build/BuildWeb.wasm.unityweb",
+    streamingAssetsUrl: "StreamingAssets",
+    companyName: "Zijin",
+    productName: "紫禁長歌",
+    productVersion: "1.0",
+    // 手機像素比封頂，省電又順
+    devicePixelRatio: mobile ? Math.min(window.devicePixelRatio || 1, 2) : undefined,
+    matchWebGLToCanvasSize: true,
+  };
+  createUnityInstance(canvas, config, p => { document.querySelector("#fill").style.width = (p * 100) + "%"; })
+    .then(() => {
+      const load = document.querySelector("#load");
+      if (!mobile) { load.remove(); return; }
+      document.querySelector("#msg").textContent = "建議橫放手機遊玩";
+      document.querySelector("#bar").remove();
+      const tap = document.querySelector("#tap");
+      tap.style.display = "block";
+      tap.onclick = async () => {
+        try { await document.documentElement.requestFullscreen({ navigationUI: "hide" }); } catch (e) {}
+        try { await screen.orientation.lock("landscape"); } catch (e) {}
+        load.remove();
+      };
+    })
+    .catch(e => { document.querySelector("#msg").textContent = "載入失敗：" + e; });
+</script>
+</body>
+</html>
